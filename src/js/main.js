@@ -596,40 +596,73 @@ async function ladder(tour) {
   } catch (e) { openModal('<h2>Ladder</h2><p>Could not load: ' + esc(e.code || e.message) + '</p><div class="btns"><button class="btn" data-a="ok">Close</button></div>', () => closeModal()); }
 }
 
-// ---------------------------------------------------------------- in-app updates (same as Fleet Royale)
-const UPD = { url: '', n: 0,
+// ---------------------------------------------------------------- in-app updates
+// A new beta on GitHub: the phone gets a notification, the game downloads it quietly, then one tap opens Android's installer.
+const AU = () => window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppUpdater;
+const UPD = { url: '', n: 0, ready: false,
   async check() {
     if (!NATIVE || !window.UPDATE_REPO) return;
     try {
       const r = await fetch('https://api.github.com/repos/' + window.UPDATE_REPO + '/releases?per_page=10', { headers: { Accept: 'application/vnd.github+json' } });
       if (!r.ok) return; const list = await r.json(); let best = null;
       for (const rel of list) { const n = parseInt(String(rel.tag_name || '').replace(/\D+/g, ''), 10); const apk = (rel.assets || []).find((x) => /\.apk$/i.test(x.name)); if (n && apk && (!best || n > best.n)) best = { n, url: apk.browser_download_url }; }
-      if (best && best.n > (window.APP_VERSION | 0)) { this.url = best.url; this.n = best.n; if (screen === 'home') showUpd(); if (!this.told) { this.told = true; toast('New version available: beta ' + best.n, 3500); } }
+      if (!best || best.n <= (window.APP_VERSION | 0)) return;
+      const isNew = best.n !== this.n;
+      this.url = best.url; this.n = best.n;
+      if (screen === 'home') showUpd();
+      if (isNew) {
+        const au = AU();
+        if (au && +localStorage.getItem('bc-upd-notified') !== best.n) { localStorage.setItem('bc-upd-notified', best.n); au.notifyUpdate({ beta: best.n }).catch(() => {}); }
+        this.prefetch();
+        if (this.auto) { this.auto = false; this.open(); } else this.popup();
+      }
     } catch (e) {}
   },
+  // Downloads the new version in the background so installing is instant.
+  async prefetch() {
+    const au = AU(); if (!au || this.busy || this.ready) return;
+    this.busy = true;
+    try {
+      const sub = await au.addListener('progress', (p) => { this.pct = p.percent; const b = $('#btnUpd'); if (b && !this.ready) b.textContent = p.percent >= 0 ? p.percent + '%' : '…'; });
+      try { await au.download({ url: this.url, install: false }); this.ready = true; } finally { sub.remove(); }
+      if (screen === 'home') showUpd();
+      if (this.wantNow) { this.wantNow = false; this.open(); }
+    } catch (e) { /* try again when the player taps Update */ } finally { this.busy = false; }
+  },
+  popup() {
+    if (screen === 'game' || !modal.classList.contains('hide')) return;
+    openModal('<h2>New version!</h2><div class="chest">⬇️</div><p>Battle Chess beta ' + this.n + ' is ready (you have beta ' + (window.APP_VERSION || '?') + '). Your progress is kept.</p><div class="btns"><button class="btn" data-a="later">Later</button><button class="btn big" data-a="go">Update now</button></div>',
+      (a) => { closeModal(); if (a === 'go') this.open(); });
+  },
   async open() {
-    if (!this.url || this.busy) return;
-    const AU = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppUpdater, btn = $('#btnUpd');
-    if (AU) {
-      try {
-        const ok = await AU.canInstall();
-        if (!ok.allowed) { this.wantInstall = true; toast('Turn on "Allow from this source" for Battle Chess, then come back', 6000); await AU.openInstallSettings(); return; }
-        this.busy = true; if (btn) { btn.textContent = '0%'; btn.disabled = true; }
-        const sub = await AU.addListener('progress', (p) => { if (btn) btn.textContent = p.percent >= 0 ? p.percent + '%' : '…'; });
-        try { await AU.download({ url: this.url }); toast('Tap Install (or Update) on the next screen. Your progress is kept.', 5000); }
-        finally { sub.remove(); this.busy = false; if (btn) { btn.disabled = false; btn.textContent = 'Install'; } }
-        return;
-      } catch (e) { this.busy = false; toast('Download did not finish. Check your internet and try again.'); return; }
-    }
-    window.open(this.url, '_blank');
+    if (!this.url) return;
+    const au = AU();
+    if (!au) { window.open(this.url, '_blank'); return; }
+    try {
+      const ok = await au.canInstall();
+      if (!ok.allowed) { this.wantInstall = true; toast('Turn on "Allow from this source" for Battle Chess, then come back', 6000); await au.openInstallSettings(); return; }
+      if (this.ready) { await au.install(); return; }
+      if (this.busy) { this.wantNow = true; toast('Downloading the update… it will open when ready.', 3500); return; }
+      this.busy = true;
+      const b = $('#btnUpd');
+      const sub = await au.addListener('progress', (p) => { const x = $('#btnUpd'); if (x) x.textContent = p.percent >= 0 ? p.percent + '%' : '…'; });
+      try { await au.download({ url: this.url, install: true }); this.ready = true; toast('Tap Install (or Update) on the next screen. Your progress is kept.', 5000); }
+      finally { sub.remove(); this.busy = false; if (b) b.textContent = 'Install'; }
+    } catch (e) { this.busy = false; toast('Download did not finish. Check your internet and try again.'); }
   },
 };
-function showUpd() { const s = $('#updSlot'); if (s) s.innerHTML = '<div class="upd"><span style="flex:1">Beta ' + UPD.n + ' is ready (you have beta ' + (window.APP_VERSION || '?') + '). Your progress is kept.</span><button class="btn green" id="btnUpd" data-a="upd">Update</button></div>'; }
-function checkUpdate() { UPD.check(); setInterval(() => { if (screen === 'home') UPD.check(); }, 30 * 60 * 1000); }
+function showUpd() { const s = $('#updSlot'); if (s) s.innerHTML = '<div class="upd"><span style="flex:1">⬇️ Beta ' + UPD.n + ' is ready (you have beta ' + (window.APP_VERSION || '?') + ').' + (UPD.ready ? ' Downloaded.' : '') + '</span><button class="btn green" id="btnUpd" data-a="upd">' + (UPD.ready ? 'Install' : 'Update') + '</button></div>'; }
+async function launchedForUpdate() { const au = AU(); if (!au) return false; try { return (await au.launchedForUpdate()).value; } catch (e) { return false; } }
+async function checkUpdate() {
+  const au = AU(); if (au) au.askNotify().catch(() => {});
+  if (await launchedForUpdate()) UPD.auto = true;
+  UPD.check(); setInterval(() => { if (screen !== 'game') UPD.check(); }, 20 * 60 * 1000);
+}
 document.addEventListener('visibilitychange', async () => {
-  if (document.hidden || !UPD.wantInstall) return;
-  const AU = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AppUpdater;
-  try { if (AU && (await AU.canInstall()).allowed) { UPD.wantInstall = false; UPD.open(); } } catch (e) {}
+  if (document.hidden) return;
+  if (await launchedForUpdate()) { if (UPD.url) UPD.open(); else { UPD.auto = true; UPD.check(); } return; }
+  if (UPD.wantInstall) { const au = AU(); try { if (au && (await au.canInstall()).allowed) { UPD.wantInstall = false; UPD.open(); } } catch (e) {} return; }
+  if (screen !== 'game') UPD.check();
 });
 
 boot().catch((e) => { console.error(e); setLoad(100, 'Something went wrong: ' + e.message); });

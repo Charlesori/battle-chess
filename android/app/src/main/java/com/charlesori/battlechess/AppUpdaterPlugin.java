@@ -43,6 +43,45 @@ public class AppUpdaterPlugin extends Plugin {
         call.resolve();
     }
 
+    private void openInstaller() {
+        Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", apkFile());
+        Intent i = new Intent(Intent.ACTION_VIEW);
+        i.setDataAndType(uri, "application/vnd.android.package-archive");
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+    }
+
+    /** Opens Android's install screen for an update that was already downloaded. */
+    @PluginMethod
+    public void install(PluginCall call) {
+        if (!apkFile().exists()) { call.reject("No update downloaded"); return; }
+        try { openInstaller(); call.resolve(); } catch (Exception e) { call.reject(e.getMessage()); }
+    }
+
+    /** Was the app opened by tapping the update notification? Clears the flag. */
+    @PluginMethod
+    public void launchedForUpdate(PluginCall call) {
+        JSObject r = new JSObject();
+        android.app.Activity a = getActivity();
+        boolean v = a != null && a.getIntent() != null && a.getIntent().getBooleanExtra("update", false);
+        if (v) a.getIntent().removeExtra("update");
+        r.put("value", v); call.resolve(r);
+    }
+
+    /** Asks for permission to show notifications (Android 13+). */
+    @PluginMethod
+    public void askNotify(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 33 && getActivity() != null &&
+            androidx.core.content.ContextCompat.checkSelfPermission(getContext(), android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            androidx.core.app.ActivityCompat.requestPermissions(getActivity(), new String[] { android.Manifest.permission.POST_NOTIFICATIONS }, 77);
+        }
+        call.resolve();
+    }
+
+    /** Shows the update notification now (used when the game finds an update itself). */
+    @PluginMethod
+    public void notifyUpdate(PluginCall call) { UpdateNotifier.show(getContext(), call.getInt("beta", 0)); call.resolve(); }
+
     @PluginMethod
     public void download(PluginCall call) {
         final String url = call.getString("url");
@@ -72,11 +111,7 @@ public class AppUpdaterPlugin extends Plugin {
                         if (pct != lastPct) { lastPct = pct; JSObject p = new JSObject(); p.put("percent", pct); notifyListeners("progress", p); }
                     }
                 }
-                Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
-                Intent i = new Intent(Intent.ACTION_VIEW);
-                i.setDataAndType(uri, "application/vnd.android.package-archive");
-                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                getContext().startActivity(i);
+                if (call.getBoolean("install", true)) openInstaller();
                 JSObject r = new JSObject(); r.put("ok", true); call.resolve(r);
             } catch (Exception e) {
                 call.reject("Download failed: " + e.getMessage());
