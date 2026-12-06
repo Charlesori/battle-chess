@@ -1,5 +1,7 @@
 // The 3D world: a chess board on a stone dais in an open-air stadium, surrounded by nature, with cheering crowds in pavilions.
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -39,15 +41,18 @@ export class Arena {
   constructor(canvas, quality) {
     this.canvas = canvas;
     this.quality = quality || 'high';
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.quality !== 'low', powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.quality === 'high' ? 2 : 1.25));
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.quality !== 'low', powerPreference: 'high-performance', precision: 'highp' });
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.quality === 'high' ? 2.5 : this.quality === 'medium' ? 1.75 : 1.25));
     r.shadowMap.enabled = this.quality !== 'low';
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.0;
+    r.toneMappingExposure = 1.05;
     r.outputColorSpace = THREE.SRGBColorSpace;
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 600);
+    // A near plane well away from the camera keeps depth precise on phone GPUs (no flicker between close surfaces).
+    this.camera = new THREE.PerspectiveCamera(45, 1, 0.8, 450);
+    // Soft studio reflections so materials show their shape instead of looking flat.
+    const pm = new THREE.PMREMGenerator(r); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
     this.clock = new THREE.Clock();
     this.cam = { az: 0, pol: 0.95, dist: 14.5, target: new THREE.Vector3(0, 0, 0.3) };
     this.camGoal = { az: 0, pol: 0.95, dist: 14.5, target: new THREE.Vector3(0, 0, 0.3) };
@@ -75,10 +80,12 @@ export class Arena {
     sun.position.set(12, 22, 8);
     sun.castShadow = this.quality !== 'low';
     sun.shadow.mapSize.set(this.quality === 'high' ? 2048 : 1024, this.quality === 'high' ? 2048 : 1024);
-    const sc = sun.shadow.camera; sc.left = -9; sc.right = 9; sc.top = 9; sc.bottom = -9; sc.near = 1; sc.far = 60;
-    sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.04;
+    const sc = sun.shadow.camera; sc.left = -7; sc.right = 7; sc.top = 7; sc.bottom = -7; sc.near = 8; sc.far = 50;
+    sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035; sun.shadow.radius = 3;
     this.scene.add(sun); this.scene.add(sun.target);
     this.fill = new THREE.DirectionalLight('#ffffff', 0.35); this.fill.position.set(-10, 8, -12); this.scene.add(this.fill);
+    // Rim light from behind the board: outlines the pieces against the board.
+    this.rim = new THREE.DirectionalLight('#cfe0ff', 0.9); this.rim.position.set(-4, 6, -14); this.scene.add(this.rim);
   }
 
   resize() {
@@ -102,6 +109,9 @@ export class Arena {
     this.renderer.setClearColor(t.sky[1]);
     this.hemi.color.set(t.hemi[0]); this.hemi.groundColor.set(t.hemi[1]); this.hemi.intensity = t.hemiI;
     this.sun.color.set(t.sun); this.sun.intensity = t.sunI; this.sun.position.set(12, t.lowSun ? 8 : 22, t.lowSun ? 14 : 8);
+    this.scene.environmentIntensity = t.night ? 0.25 : 0.6;
+    this.rim.intensity = t.night ? 0.6 : 0.9;
+    this.hemi.intensity = t.hemiI * 0.75;
     this.fill.intensity = t.night ? 0.5 : 0.35; this.fill.color.set(t.night ? '#8090ff' : '#ffffff');
     this.buildSky(t); this.buildGround(t); this.buildMountains(t); this.buildStadium(t); this.buildTrees(t); this.buildFlowers(t); this.buildParticles(t);
     if (t.lava) this.buildLava();
@@ -184,8 +194,8 @@ export class Arena {
     const fc = new THREE.Color(t.field);
     for (let i = 0; i < 16; i++) { const k = i % 2 ? 1 : 0.9; x.fillStyle = '#' + fc.clone().multiplyScalar(k).getHexString(); x.fillRect(0, i * 16, 256, 16); }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(2, 2);
-    const field = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ map: tex }));
-    field.position.y = 0.01; field.receiveShadow = true; this.world.add(field);
+    const field = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    field.position.y = 0.04; field.receiveShadow = true; this.world.add(field);
   }
 
   buildMountains(t) {
@@ -207,7 +217,7 @@ export class Arena {
     // Stone dais under the board, with steps.
     for (let i = 0; i < 3; i++) {
       const s = 11.2 + i * 1.6, step = new THREE.Mesh(new THREE.BoxGeometry(s, 0.22, s), stone);
-      step.position.y = -0.11 - i * 0.22 + 0.44; step.receiveShadow = true; step.castShadow = i === 0; this.world.add(step);
+      step.position.y = -0.11 - i * 0.22 + 0.14; /* top step sits below the board frame: no shared surfaces, no flicker */ step.receiveShadow = true; step.castShadow = i === 0; this.world.add(step);
     }
     // Corner braziers.
     const fireMat = new THREE.MeshBasicMaterial({ color: '#ffb347' });
@@ -364,22 +374,41 @@ export class Arena {
 
   buildBoard(t) {
     this.boardGroup.clear();
-    const light = new THREE.MeshStandardMaterial({ color: t.light, roughness: 0.55, metalness: 0.05 });
-    const dark = new THREE.MeshStandardMaterial({ color: t.dark, roughness: 0.55, metalness: 0.05 });
-    const tileG = new THREE.BoxGeometry(1, 0.2, 1);
+    // Polished stone tiles with veins, slightly bevelled and separated by a thin groove.
+    const tileTex = (base, vein) => {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d');
+      c.fillStyle = base; c.fillRect(0, 0, 256, 256);
+      const img = c.getImageData(0, 0, 256, 256), d = img.data, bc = new THREE.Color(base), vc = new THREE.Color(vein);
+      for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+        const n = noise2(x * 0.9, y * 0.9) * 0.5 + noise2(x * 3.1 + 40, y * 2.7) * 0.25;
+        const v = Math.pow(Math.abs(Math.sin((x * 0.035 + y * 0.02) + n * 3.2)), 18) * 0.55 + (Math.random() - 0.5) * 0.04 + n * 0.06;
+        const i = (y * 256 + x) * 4; d[i] = 255 * THREE.MathUtils.clamp(bc.r + (vc.r - bc.r) * v, 0, 1); d[i + 1] = 255 * THREE.MathUtils.clamp(bc.g + (vc.g - bc.g) * v, 0, 1); d[i + 2] = 255 * THREE.MathUtils.clamp(bc.b + (vc.b - bc.b) * v, 0, 1);
+      }
+      c.putImageData(img, 0, 0);
+      const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = this.renderer.capabilities.getMaxAnisotropy(); return tx;
+    };
+    const lc = new THREE.Color(t.light), dc = new THREE.Color(t.dark);
+    const lightTex = tileTex(t.light, '#' + lc.clone().multiplyScalar(0.72).getHexString()), darkTex = tileTex(t.dark, '#' + dc.clone().lerp(new THREE.Color('#ffffff'), 0.25).getHexString());
+    const light = new THREE.MeshStandardMaterial({ map: lightTex, roughness: 0.28, metalness: 0.02 });
+    const dark = new THREE.MeshStandardMaterial({ map: darkTex, roughness: 0.32, metalness: 0.02 });
+    const tileG = new RoundedBoxGeometry(0.97, 0.2, 0.97, 2, 0.025);
     for (let s = 0; s < 64; s++) {
       const { x, z } = sqToXZ(s), isDark = ((s >> 3) + (s & 7)) & 1;
-      const tile = new THREE.Mesh(tileG, isDark ? dark : light); tile.position.set(x, 0.34, z); tile.receiveShadow = true; this.boardGroup.add(tile);
+      const tile = new THREE.Mesh(tileG, isDark ? dark : light); tile.position.set(x, 0.34, z); tile.rotation.y = (s % 4) * Math.PI / 2; tile.receiveShadow = true; this.boardGroup.add(tile);
     }
-    const frameM = new THREE.MeshStandardMaterial({ color: t.frame, roughness: 0.7 });
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.3, 9.0), frameM); frame.position.y = 0.25; frame.receiveShadow = frame.castShadow = true; this.boardGroup.add(frame);
+    // Grout under the tiles, a carved wooden frame and a gold inlay.
+    const grout = new THREE.Mesh(new THREE.BoxGeometry(8.04, 0.1, 8.04), new THREE.MeshStandardMaterial({ color: '#1a120c', roughness: 0.9 })); grout.position.y = 0.33; this.boardGroup.add(grout);
+    const frameM = new THREE.MeshStandardMaterial({ color: t.frame, roughness: 0.45, metalness: 0.05 });
+    const frame = new THREE.Mesh(new RoundedBoxGeometry(9.0, 0.32, 9.0, 3, 0.08), frameM); frame.position.y = 0.24; frame.receiveShadow = frame.castShadow = true; this.boardGroup.add(frame);
+    const goldM = new THREE.MeshStandardMaterial({ color: '#d4a93a', roughness: 0.25, metalness: 0.9 });
+    for (const [w, d, x, z] of [[8.2, 0.05, 0, 4.1], [8.2, 0.05, 0, -4.1], [0.05, 8.2, 4.1, 0], [0.05, 8.2, -4.1, 0]]) { const g = new THREE.Mesh(new THREE.BoxGeometry(w, 0.03, d), goldM); g.position.set(x, 0.405, z); this.boardGroup.add(g); }
     // Engraved coordinates around the frame.
     const lbl = (txt, x, z) => {
       const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d');
       c.fillStyle = t.light; c.font = 'bold 44px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, 32, 34);
       const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.32), new THREE.MeshBasicMaterial({ map: tx, transparent: true, opacity: 0.85 }));
-      m.rotation.x = -Math.PI / 2; m.position.set(x, 0.45, z); this.boardGroup.add(m); return m;
+      m.rotation.x = -Math.PI / 2; m.position.set(x, 0.41, z); this.boardGroup.add(m); return m;
     };
     this.coordLabels = [];
     for (let i = 0; i < 8; i++) {
@@ -400,7 +429,8 @@ export class Arena {
     if (kind === 'dot') m = new THREE.Mesh(new THREE.CircleGeometry(0.16, 20), new THREE.MeshBasicMaterial({ color, transparent: true, opacity }));
     else if (kind === 'ring') m = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.47, 28), new THREE.MeshBasicMaterial({ color, transparent: true, opacity }));
     else m = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.98), new THREE.MeshBasicMaterial({ color, transparent: true, opacity }));
-    m.rotation.x = -Math.PI / 2; m.position.set(x, 0.446, z); m.renderOrder = 2; m.material.depthWrite = false;
+    m.rotation.x = -Math.PI / 2; m.position.set(x, 0.452, z); m.renderOrder = 2; m.material.depthWrite = false;
+    m.material.polygonOffset = true; m.material.polygonOffsetFactor = -4; m.material.polygonOffsetUnits = -4;
     this.hl.add(m); return m;
   }
 

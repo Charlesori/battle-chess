@@ -58,8 +58,77 @@ export const Online = {
     const inc = firebase.firestore.FieldValue.increment;
     await ref.set({ rating, games: inc(1), wins: inc(score === 1 ? 1 : 0), losses: inc(score === 0 ? 1 : 0), draws: inc(score === 0.5 ? 1 : 0), updated: this.ts() }, { merge: true });
     const t = this.db.collection('tourneys').doc(weekId()).collection('players').doc(this.uid);
-    await t.set({ name, pts: inc(score === 1 ? 3 : score === 0.5 ? 1 : 0), games: inc(1), updated: this.ts() }, { merge: true });
+    const pts = score === 1 ? 3 : score === 0.5 ? 1 : 0;
+    await t.set({ name, pts: inc(pts), games: inc(1), updated: this.ts() }, { merge: true });
+    if (cur.clan && pts) await this.db.collection('tourneys').doc(weekId()).collection('clans').doc(cur.clan).set({ tag: cur.clan, pts: inc(pts), updated: this.ts() }, { merge: true }).catch(() => {});
     return { before: cur.rating || 1200, after: rating };
+  },
+
+  // ---- friends: add by friend code, see who is online, challenge them
+  async friendCode() {
+    const ref = this.db.collection('players').doc(this.uid), d = (await ref.get()).data() || {};
+    if (d.code) return d.code;
+    let code = ''; for (let i = 0; i < 6; i++) code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+    await ref.set({ code }, { merge: true }); return code;
+  },
+  async addFriend(code) {
+    code = String(code || '').toUpperCase().trim();
+    const q = await this.db.collection('players').where('code', '==', code).limit(1).get();
+    if (q.empty) throw new Error('No player has that friend code.');
+    const f = q.docs[0]; if (f.id === this.uid) throw new Error('That is your own code.');
+    await this.db.collection('players').doc(this.uid).set({ friends: firebase.firestore.FieldValue.arrayUnion(f.id) }, { merge: true });
+    return f.data().name;
+  },
+  async removeFriend(id) { await this.db.collection('players').doc(this.uid).set({ friends: firebase.firestore.FieldValue.arrayRemove(id) }, { merge: true }); },
+  async friends() {
+    const me = (await this.db.collection('players').doc(this.uid).get()).data() || {};
+    const ids = (me.friends || []).slice(0, 50), out = [];
+    for (const id of ids) { const d = await this.db.collection('players').doc(id).get(); if (d.exists) { const x = d.data(); out.push({ id, name: x.name, rating: x.rating, clanTag: x.clanTag, online: x.updated && Date.now() - x.updated.toMillis() < 5 * 60 * 1000 }); } }
+    return out;
+  },
+  ping() { if (this.ready) this.db.collection('players').doc(this.uid).set({ updated: this.ts() }, { merge: true }).catch(() => {}); },
+  async invite(toId, code, fromName) { await this.db.collection('invites').add({ from: this.uid, to: toId, code, fromName, at: Date.now() }); },
+  watchInvites(fn) {
+    if (this.invUnsub) this.invUnsub();
+    this.invUnsub = this.db.collection('invites').where('to', '==', this.uid).onSnapshot((q) => q.docChanges().forEach((c) => { if (c.type === 'added') { const d = c.doc.data(); if (Date.now() - d.at < 10 * 60 * 1000) fn(d, () => c.doc.ref.delete()); else c.doc.ref.delete(); } }), () => {});
+  },
+
+  // ---- clans
+  async myClan() {
+    const me = (await this.db.collection('players').doc(this.uid).get()).data() || {};
+    if (!me.clan) return null;
+    const c = await this.db.collection('clans').doc(me.clan).get();
+    return c.exists ? Object.assign({ id: c.id }, c.data()) : null;
+  },
+  async createClan(name, tag, myName) {
+    tag = String(tag).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); name = String(name).trim().slice(0, 24);
+    if (tag.length < 2 || name.length < 3) throw new Error('Pick a name (3+ letters) and a tag (2 to 4 letters).');
+    const ref = this.db.collection('clans').doc(tag);
+    await this.db.runTransaction(async (tx) => {
+      if ((await tx.get(ref)).exists) throw new Error('That clan tag is taken.');
+      tx.set(ref, { name, tag, owner: this.uid, members: [this.uid], names: { [this.uid]: myName }, created: this.ts() });
+    });
+    await this.db.collection('players').doc(this.uid).set({ clan: tag, clanTag: tag }, { merge: true });
+    return tag;
+  },
+  async joinClan(tag, myName) {
+    tag = String(tag).toUpperCase().trim();
+    const ref = this.db.collection('clans').doc(tag);
+    await this.db.runTransaction(async (tx) => {
+      const c = await tx.get(ref); if (!c.exists) throw new Error('No clan with that tag.');
+      const d = c.data(); if ((d.members || []).length >= 30) throw new Error('That clan is full (30 members).');
+      tx.update(ref, { members: firebase.firestore.FieldValue.arrayUnion(this.uid), ['names.' + this.uid]: myName });
+    });
+    await this.db.collection('players').doc(this.uid).set({ clan: tag, clanTag: tag }, { merge: true });
+  },
+  async leaveClan(tag) {
+    await this.db.collection('clans').doc(tag).update({ members: firebase.firestore.FieldValue.arrayRemove(this.uid), ['names.' + this.uid]: firebase.firestore.FieldValue.delete() });
+    await this.db.collection('players').doc(this.uid).set({ clan: null, clanTag: null }, { merge: true });
+  },
+  async searchClans() { const q = await this.db.collection('clans').limit(30).get(); return q.docs.map((d) => Object.assign({ id: d.id }, d.data())); },
+  async clanWar(n) {
+    const q = await this.db.collection('tourneys').doc(weekId()).collection('clans').orderBy('pts', 'desc').limit(n || 30).get();
+    return q.docs.map((d) => Object.assign({ id: d.id }, d.data()));
   },
 
   // ---- rooms

@@ -8,6 +8,8 @@ const lib = {
   'addons/loaders/GLTFLoader.js': 'node_modules/three/examples/jsm/loaders/GLTFLoader.js',
   'addons/utils/BufferGeometryUtils.js': 'node_modules/three/examples/jsm/utils/BufferGeometryUtils.js',
   'addons/utils/SkeletonUtils.js': 'node_modules/three/examples/jsm/utils/SkeletonUtils.js',
+  'addons/environments/RoomEnvironment.js': 'node_modules/three/examples/jsm/environments/RoomEnvironment.js',
+  'addons/geometries/RoundedBoxGeometry.js': 'node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js',
   'addons/libs/meshopt_decoder.module.js': 'node_modules/three/examples/jsm/libs/meshopt_decoder.module.js',
   'firebase-app-compat.js': 'node_modules/firebase/firebase-app-compat.js',
   'firebase-auth-compat.js': 'node_modules/firebase/firebase-auth-compat.js',

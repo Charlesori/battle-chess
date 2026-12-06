@@ -78,6 +78,7 @@ async function boot() {
   if (s && !daily.length) setTimeout(() => offerResume(s), 600);
   document.addEventListener('pointerdown', () => { if (screen !== 'game') Audio.menuMusic(); Audio.startAmbience(); }, { once: true });
   setTimeout(checkUpdate, 2500);
+  setTimeout(listenInvites, 4000);
   Profile.on(() => { if (screen === 'home') renderTop(); });
   window.__bc = { get game() { return game; }, arena, Profile, Online };
 }
@@ -634,7 +635,8 @@ async function onlineScreen() {
     '<div class="item got"><div style="font-size:26px">🛡</div><div class="t"><b>' + esc(p.name) + ' · ' + tierOf(me.rating) + '</b><span>Rating ' + me.rating + ' · ' + (me.wins || 0) + ' wins · ' + (me.losses || 0) + ' losses</span></div></div>' +
     '<div class="opt" style="margin-top:10px"><label>Clock</label><div class="seg">' + CLOCKS.filter((c) => c.v).map((c) => '<button data-a="clk" data-v="' + c.id + '" class="' + (clk === c.id ? 'on' : '') + '">' + c.name + '</button>').join('') + '</div></div>' +
     '<div class="menu"><button class="btn big" data-a="quick">⚔ Quick match (ranked)</button><button class="btn" data-a="create">Create a room<small>Play a friend</small></button><button class="btn" data-a="join">Join with a code</button>' +
-    '<button class="btn" data-a="lb">🏅 Ladder</button><button class="btn" data-a="tour">🏆 Weekly tournament</button></div>' +
+    '<button class="btn" data-a="lb">🏅 Ladder</button><button class="btn" data-a="tour">🏆 Weekly tournament</button>' +
+    '<button class="btn" data-a="friends">👥 Friends</button><button class="btn" data-a="clan">🛡 Clan' + (me.clanTag ? ' [' + esc(me.clanTag) + ']' : '') + '</button></div>' +
     '<p style="color:var(--dim);font-size:12px;margin-top:12px">Ranked games change your rating. Each week, wins score 3 points and draws 1 in the tournament. Your current army marches with you.</p></section>';
   click(ui, async (a, b) => {
     if (a === 'back') return home();
@@ -649,6 +651,8 @@ async function onlineScreen() {
       });
     }
     if (a === 'lb' || a === 'tour') ladder(a === 'tour');
+    if (a === 'friends') friendsScreen(me);
+    if (a === 'clan') clanScreen(me);
   });
 }
 function waiting(html) {
@@ -701,6 +705,70 @@ Game.prototype.end = function (st) {
   }
   return _end.call(this, st);
 };
+async function friendsScreen(me) {
+  const p = P();
+  openModal('<h2>Friends</h2><p>Loading…</p>', () => closeModal());
+  try {
+    const [code, list] = await Promise.all([Online.friendCode(), Online.friends()]);
+    openModal('<h2>Friends</h2><p>Your friend code</p><div class="code">' + code + '</div><p>Share it so friends can add you.</p>' +
+      '<div class="opt"><input type="text" id="fcode" maxlength="6" placeholder="Friend code" style="text-transform:uppercase;text-align:center"></div><div class="btns"><button class="btn" data-a="add">Add friend</button></div>' +
+      '<table class="lb">' + (list.length ? list.map((f) => '<tr><td>' + (f.online ? '🟢' : '⚪') + '</td><td>' + esc(f.name) + (f.clanTag ? ' [' + esc(f.clanTag) + ']' : '') + '</td><td>' + (f.rating || 1200) + '</td><td><button class="mini" data-a="ch" data-id="' + f.id + '">⚔ Challenge</button></td></tr>').join('') : '<tr><td>No friends yet.</td></tr>') + '</table>' +
+      '<div class="btns"><button class="btn big" data-a="close">Close</button></div>', async (a, b) => {
+      if (a === 'close') return closeModal();
+      if (a === 'add') { try { const n = await Online.addFriend($('#fcode').value); toast(n + ' added as a friend!'); friendsScreen(me); } catch (e) { toast(e.message); } }
+      if (a === 'ch') {
+        try { const r = await Online.create(p, me.rating, CLOCKS.find((c) => c.id === ((setup && setup.onlineClock) || '10')).v, true); await Online.invite(b.dataset.id, r.code, p.name); waiting('Challenge sent! Waiting for your friend… Room code:<div class="code">' + r.code + '</div>'); awaitRoom(r, me); } catch (e) { toast('Could not send the challenge: ' + (e.code || e.message)); }
+      }
+    });
+  } catch (e) { openModal('<h2>Friends</h2><p>Could not load: ' + esc(e.code || e.message) + '</p><div class="btns"><button class="btn" data-a="ok">Close</button></div>', () => closeModal()); }
+}
+async function clanScreen(me) {
+  const p = P();
+  openModal('<h2>Clan</h2><p>Loading…</p>', () => closeModal());
+  try {
+    const clan = await Online.myClan();
+    if (clan) {
+      const rows = Object.entries(clan.names || {}).map(([id, n]) => '<tr class="' + (id === Online.uid ? 'me' : '') + '"><td>' + (id === clan.owner ? '👑' : '🛡') + '</td><td>' + esc(n) + '</td></tr>').join('');
+      openModal('<h2>[' + esc(clan.tag) + '] ' + esc(clan.name) + '</h2><p>' + (clan.members || []).length + '/30 members. Every online win by a member scores 3 points for the clan in this week’s clan war.</p><table class="lb">' + rows + '</table><div class="btns"><button class="btn red" data-a="leave">Leave clan</button><button class="btn" data-a="war">⚔ Clan war</button><button class="btn big" data-a="close">Close</button></div>', async (a) => {
+        if (a === 'close') return closeModal();
+        if (a === 'war') return clanWar();
+        if (a === 'leave') { await Online.leaveClan(clan.tag); toast('You left the clan.'); closeModal(); onlineScreen(); }
+      });
+    } else {
+      const list = await Online.searchClans();
+      openModal('<h2>Join a clan</h2><p>Fight together in the weekly clan war.</p><table class="lb">' + (list.length ? list.map((c) => '<tr><td>[' + esc(c.tag) + ']</td><td>' + esc(c.name) + '</td><td>' + (c.members || []).length + '/30</td><td><button class="mini" data-a="join" data-id="' + esc(c.tag) + '">Join</button></td></tr>').join('') : '<tr><td>No clans yet. Found the first!</td></tr>') + '</table>' +
+        '<h3 style="margin-top:12px;color:var(--gold)">Found a clan</h3><div class="opt"><input type="text" id="cname" maxlength="24" placeholder="Clan name"></div><div class="opt"><input type="text" id="ctag" maxlength="4" placeholder="Tag (2-4 letters)" style="text-transform:uppercase"></div>' +
+        '<div class="btns"><button class="btn" data-a="close">Close</button><button class="btn" data-a="war">⚔ Clan war</button><button class="btn big" data-a="create">Found clan</button></div>', async (a, b) => {
+        if (a === 'close') return closeModal();
+        if (a === 'war') return clanWar();
+        try {
+          if (a === 'join') { await Online.joinClan(b.dataset.id, p.name); toast('Welcome to [' + b.dataset.id + ']!'); }
+          if (a === 'create') { const t = await Online.createClan($('#cname').value, $('#ctag').value, p.name); toast('Clan [' + t + '] founded!'); }
+          closeModal(); onlineScreen();
+        } catch (e) { toast(e.message); }
+      });
+    }
+  } catch (e) { openModal('<h2>Clan</h2><p>Could not load: ' + esc(e.code || e.message) + '</p><div class="btns"><button class="btn" data-a="ok">Close</button></div>', () => closeModal()); }
+}
+async function clanWar() {
+  try {
+    const rows = await Online.clanWar(30);
+    openModal('<h2>Clan war ' + weekId() + '</h2><table class="lb">' + (rows.length ? rows.map((r, i) => '<tr><td>' + (i + 1) + '</td><td>[' + esc(r.tag || r.id) + ']</td><td>' + r.pts + ' pts</td></tr>').join('') : '<tr><td>No clan has scored yet this week.</td></tr>') + '</table><div class="btns"><button class="btn big" data-a="ok">Close</button></div>', () => closeModal());
+  } catch (e) { toast('Could not load the clan war: ' + (e.code || e.message)); }
+}
+// Challenges from friends pop up anywhere outside a battle.
+async function listenInvites() {
+  if (!(await Online.init())) return;
+  try { await Online.me(P()); } catch (e) { return; }
+  Online.ping(); setInterval(() => Online.ping(), 120000);
+  Online.watchInvites((d, done) => {
+    if (screen === 'game') { done(); return; }
+    openModal('<h2>⚔ Challenge!</h2><p><b>' + esc(d.fromName) + '</b> challenges you to a duel.</p><div class="btns"><button class="btn" data-a="no">Decline</button><button class="btn big" data-a="yes">Fight!</button></div>', async (a) => {
+      done(); closeModal(); if (a !== 'yes') return;
+      try { const me = await Online.me(P()); const r = await Online.join(d.code, P(), me.rating); awaitRoom(r, me); } catch (e) { toast(e.message); }
+    });
+  });
+}
 async function ladder(tour) {
   openModal('<h2>' + (tour ? 'Weekly tournament' : 'Ladder') + '</h2><p>Loading…</p>', () => closeModal());
   try {

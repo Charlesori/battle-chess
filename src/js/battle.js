@@ -108,9 +108,9 @@ function bleed(arena, pos, dir, race, amount) {
   const L = scarLayer(arena);
   for (let i = 0; i < 2 + amount * 2; i++) {
     const r = rand(0.05, 0.16);
-    const s = new THREE.Mesh(new THREE.CircleGeometry(r, 10), new THREE.MeshBasicMaterial({ color: b.splat, transparent: true, opacity: rand(0.6, 0.85), depthWrite: false }));
+    const s = new THREE.Mesh(new THREE.CircleGeometry(r, 10), new THREE.MeshBasicMaterial({ color: b.splat, transparent: true, opacity: rand(0.6, 0.85), depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
     s.rotation.x = -Math.PI / 2; s.scale.set(rand(0.8, 1.6), 1, 1);
-    s.position.set(pos.x + dir.x * rand(0, 0.6) + rand(-0.2, 0.2), TILE + 0.004 + Math.random() * 0.002, pos.z + dir.z * rand(0, 0.6) + rand(-0.2, 0.2));
+    s.position.set(pos.x + dir.x * rand(0, 0.6) + rand(-0.2, 0.2), TILE + 0.008, pos.z + dir.z * rand(0, 0.6) + rand(-0.2, 0.2));
     s.renderOrder = 1; L.add(s);
   }
   trimScars(arena);
@@ -119,8 +119,8 @@ function bleed(arena, pos, dir, race, amount) {
 // A scorched crater with loose rocks: left behind by heavy blows.
 function crater(arena, pos, color) {
   const L = scarLayer(arena);
-  const c = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), new THREE.MeshBasicMaterial({ color: color || '#1a1410', transparent: true, opacity: 0.55, depthWrite: false }));
-  c.rotation.x = -Math.PI / 2; c.position.set(pos.x, TILE + 0.006, pos.z); c.renderOrder = 1; L.add(c);
+  const c = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), new THREE.MeshBasicMaterial({ color: color || '#1a1410', transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  c.rotation.x = -Math.PI / 2; c.position.set(pos.x, TILE + 0.007, pos.z); c.renderOrder = 1; L.add(c);
   const rockM = new THREE.MeshStandardMaterial({ color: '#6b6258', roughness: 0.9 });
   for (let i = 0; i < 6; i++) {
     const r = new THREE.Mesh(new THREE.DodecahedronGeometry(rand(0.03, 0.07)), rockM); r.castShadow = true;

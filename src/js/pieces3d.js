@@ -58,7 +58,7 @@ const PROFILES = {
 };
 const classicGeo = {};
 function classicMesh(type, white) {
-  const mat = new THREE.MeshStandardMaterial({ color: white ? '#f3e6cc' : '#2b2422', roughness: 0.35, metalness: 0.08 });
+  const mat = new THREE.MeshPhysicalMaterial({ color: white ? '#f1e4c8' : '#231c1b', roughness: white ? 0.32 : 0.28, metalness: 0.0, clearcoat: 0.8, clearcoatRoughness: 0.18, sheen: white ? 0.3 : 0 });
   const g = new THREE.Group();
   if (type === 'n') {
     if (!classicGeo.n) {
@@ -71,7 +71,7 @@ function classicMesh(type, white) {
     }
     classicGeo.n.forEach((geo) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); });
   } else {
-    if (!classicGeo[type]) classicGeo[type] = new THREE.LatheGeometry(PROFILES[type].map(([r, y]) => new THREE.Vector2(r, y)), 28);
+    if (!classicGeo[type]) classicGeo[type] = new THREE.LatheGeometry(PROFILES[type].map(([r, y]) => new THREE.Vector2(r, y)), 48);
     const m = new THREE.Mesh(classicGeo[type], mat); m.castShadow = true; g.add(m);
     if (type === 'k') { const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.2, 0.05), mat), c2 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.05, 0.05), mat); c1.position.y = 1.12; c2.position.y = 1.14; g.add(c1, c2); }
     if (type === 'r') for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.08, 0.09), mat); t.position.set(Math.cos(i * Math.PI / 2) * 0.2, 0.81, Math.sin(i * Math.PI / 2) * 0.2); g.add(t); }
@@ -105,7 +105,7 @@ export class Piece3D {
     // Team base: a short disc with a coloured rim.
     const baseMat = new THREE.MeshStandardMaterial({ color: this.white ? '#efe3c6' : '#2a2226', roughness: 0.5, metalness: 0.3 });
     const rimMat = new THREE.MeshStandardMaterial({ color: this.white ? '#d4a93a' : '#b02a2a', emissive: this.white ? '#4a3200' : '#4a0000', roughness: 0.4, metalness: 0.6 });
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.4, 0.06, 28), baseMat); base.position.y = 0.03; base.receiveShadow = true; base.castShadow = true;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.4, 0.06, 40), baseMat); base.position.y = 0.035; base.receiveShadow = true; base.castShadow = true;
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.385, 0.025, 6, 32), rimMat); rim.rotation.x = Math.PI / 2; rim.position.y = 0.06;
     this.baseGroup = new THREE.Group(); this.baseGroup.add(base, rim); this.group.add(this.baseGroup);
     // Icon sprite.
@@ -134,7 +134,13 @@ export class Piece3D {
     if (!this.white && !hero) tint.multiplyScalar(0.62);
     m.traverse((o) => {
       if (!o.isMesh) return;
-      o.material = (Array.isArray(o.material) ? o.material : [o.material]).map((mt) => { const c = mt.clone(); if (c.color) c.color.multiply(tint); return c; });
+      o.material = (Array.isArray(o.material) ? o.material : [o.material]).map((mt) => {
+        const c = mt.clone(); if (c.color) c.color.multiply(tint);
+        // Low-poly packs ship fully matte materials; a little gloss gives them shape under the lights.
+        if (c.roughness != null) { c.roughness = Math.min(c.roughness, 0.62); c.envMapIntensity = 1.1; }
+        if (c.map) { c.map.anisotropy = 4; }
+        return c;
+      });
       if (o.material.length === 1) o.material = o.material[0];
     });
     this.model = m; this.body.add(m); this.height = spec.h + (spec.fly || 0);
