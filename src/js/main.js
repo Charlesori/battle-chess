@@ -10,6 +10,8 @@ import { dailyPuzzle, puzzleAt, loadPuzzles } from './puzzles.js';
 import { Online, tierOf, weekId } from './online.js';
 import { preloadRace } from './pieces3d.js';
 import { skipBattle, BattleState } from './battle.js';
+import { HEROES, heroById, heroRequirement } from './heroes.js';
+import { seasonId, seasonName, daysLeft, tierReward, TIERS, XP_PER_TIER, seasonHeroes } from './season.js';
 import { finisherOf, FINISHER_WINS, FINISHER_COST } from './finishers.js';
 
 const $ = (s, r) => (r || document).querySelector(s);
@@ -84,7 +86,7 @@ let showGame = null, orbit = null;
 async function showcase(whiteRace, blackRace) {
   if (showGame) showGame.destroy();
   const others = RACES.filter((r) => !r.classic && r.id !== (whiteRace || P().race));
-  showGame = new Game(arena, { mode: 'replay', you: 'w', whiteRace: whiteRace || P().race, blackRace: blackRace || others[Math.floor(Math.random() * others.length)].id }, null);
+  showGame = new Game(arena, { mode: 'replay', you: 'w', heroes: { w: Object.assign({}, P().hero) }, whiteRace: whiteRace || P().race, blackRace: blackRace || others[Math.floor(Math.random() * others.length)].id }, null);
   await showGame.start();
   if (!orbit) orbit = arena.addUpdater((dt) => { if (screen !== 'game' && showGame) arena.camGoal.az += dt * 0.06; });
 }
@@ -143,11 +145,11 @@ function home() {
     '<button class="btn" data-a="awards">🏆 Achievements<small>' + p.achievements.length + ' of ' + ACHIEVEMENTS.length + '</small></button>' +
     '<button class="btn" data-a="learn">📜 Learn chess<small>Lessons</small></button>' +
     '<button class="btn" data-a="replays">🎬 Replays</button>' +
-    '<button class="btn" data-a="credits">Credits</button>' +
+    '<button class="btn" data-a="season">🎖 Season pass<small>Tier ' + Profile.seasonState().tier + ' of ' + TIERS + '</small></button>' +
     '</div><div class="ver" id="ver">' + (NATIVE ? 'Battle Chess beta ' + (window.APP_VERSION || 'dev') : 'Battle Chess web preview') + '</div></div></section>';
   click(ui, (a) => ({
     play: () => playSetup('ai'), resume: () => { const s = Game.saved(); if (s) startGame(s); }, campaign: campaignScreen, online: onlineScreen, shop: () => shopScreen('races'), puzzle: () => puzzleScreen(),
-    awards: awardsScreen, learn: lessonsScreen, replays: replaysScreen, credits: creditsScreen, settings: settingsScreen, chest: openChest, upd: () => UPD.open(),
+    awards: awardsScreen, season: seasonScreen, learn: lessonsScreen, replays: replaysScreen, credits: creditsScreen, settings: settingsScreen, chest: openChest, upd: () => UPD.open(),
   }[a] || (() => {}))());
   if (UPD.url) showUpd();
 }
@@ -160,7 +162,7 @@ function offerResume(s) {
 function openChest() {
   if (!P().chests) { toast('Win games and level up to earn war chests.'); return; }
   const r = Profile.openChest(); Audio.chime(true); Audio.roar(false); vibrate(60);
-  openModal('<h2>War chest</h2><div class="chest">🎁</div><div class="unlock">+' + r.gold + ' gold</div>' + (r.theme ? '<div class="unlock">New arena: ' + esc(r.theme) + '!</div>' : '') + '<div class="btns"><button class="btn big" data-a="ok">Great</button></div>', () => { closeModal(); home(); });
+  openModal('<h2>War chest</h2><div class="chest">🎁</div><div class="unlock">+' + r.gold + ' gold</div>' + (r.theme ? '<div class="unlock">New arena: ' + esc(r.theme) + '!</div>' : '') + (r.hero ? '<div class="unlock">👑 LEGENDARY HERO: ' + esc(r.hero) + '!</div>' : '') + '<div class="btns"><button class="btn big" data-a="ok">Great</button></div>', () => { closeModal(); home(); });
 }
 
 // ---------------------------------------------------------------- play setup
@@ -213,6 +215,7 @@ async function startGame(o) {
   arena.setMode(P().settings.camera);
   if (o.theme || o.mode !== 'lesson') applyTheme(o.theme || P().theme);
   if (currentEnv && currentEnv.weather !== 'clear') setTimeout(() => toast({ rain: '🌧 Rain over the arena', storm: '⛈ A storm is brewing', snow: '❄ Snow is falling', fog: '🌫 Fog rolls in', cloudy: '☁ Grey skies today' }[currentEnv.weather]), 1500);
+  if (!o.heroes && o.mode !== 'replay' && o.mode !== 'online') o.heroes = { [o.you === 'both' ? 'w' : o.you]: Object.assign({}, P().hero) };
   game = new Game(arena, o, gameUI);
   gameUI.renderHud(game);
   Audio.gameMusic();
@@ -382,6 +385,16 @@ function shopScreen(tab) {
         '<div class="row"><button class="btn" data-a="preview" data-id="' + r.id + '">👁</button>' +
         (own ? (on ? '<button class="btn green" disabled>Equipped</button>' : '<button class="btn green" data-a="equip" data-id="' + r.id + '">Equip</button>') : buy ? '<button class="btn" data-a="buy" data-id="' + r.id + '"' + (p.gold < r.unlock.cost ? ' disabled' : '') + '>Buy</button>' : '<button class="btn" disabled>🔒</button>') + '</div></div>';
     }).join('');
+  } else if (tab === 'heroes') {
+    body = HEROES.map((h) => {
+      const own = p.heroes.includes(h.id), on = p.hero[h.slot] === h.id, prog = own ? null : Profile.heroProgress(h);
+      let req = heroRequirement(h);
+      if (h.unlock.type === 'achievement') { const a = ACHIEVEMENTS.find((x) => x.id === h.unlock.id); req = '🏆 ' + (a ? a.name : h.unlock.id); }
+      return '<div class="card legend' + (on ? ' on' : '') + (own ? '' : ' locked') + '" style="--aura:' + h.aura + '"><div class="tier" style="color:' + h.aura + '">Legendary ' + (h.slot === 'k' ? 'King' : 'Queen') + '</div><h3>' + (own ? '👑 ' : '🔒 ') + esc(h.name) + '</h3><p>' + esc(h.title) + '</p>' +
+        (own ? '' : '<div class="lock">' + esc(req) + (prog ? ' (' + prog[0] + '/' + prog[1] + ')' : '') + '</div>') +
+        '<div class="row"><button class="btn" data-a="hpreview" data-id="' + h.id + '">👁</button>' +
+        (own ? '<button class="btn green" data-a="hequip" data-id="' + h.id + '">' + (on ? 'Remove' : 'Lead my army') + '</button>' : h.unlock.type === 'gold' ? '<button class="btn" data-a="hbuy" data-id="' + h.id + '"' + (p.gold < h.unlock.cost ? ' disabled' : '') + '>Buy</button>' : '<button class="btn" disabled>🔒</button>') + '</div></div>';
+    }).join('');
   } else {
     body = THEMES.map((t) => {
       const own = p.themes.includes(t.id), on = p.theme === t.id;
@@ -391,7 +404,7 @@ function shopScreen(tab) {
     }).join('');
   }
   ui.innerHTML = '<section class="screen panel">' + topbar() + '<div class="head" style="margin-top:8px"><button class="iconbtn" data-a="back">←</button><h2>Armoury</h2></div>' +
-    '<div class="tabs"><button data-a="tab" data-t="races" class="' + (tab === 'races' ? 'on' : '') + '">Armies (' + p.races.length + '/' + RACES.length + ')</button><button data-a="tab" data-t="themes" class="' + (tab === 'themes' ? 'on' : '') + '">Arenas (' + p.themes.length + '/' + THEMES.length + ')</button></div>' +
+    '<div class="tabs"><button data-a="tab" data-t="races" class="' + (tab === 'races' ? 'on' : '') + '">Armies (' + p.races.length + '/' + RACES.length + ')</button><button data-a="tab" data-t="themes" class="' + (tab === 'themes' ? 'on' : '') + '">Arenas (' + p.themes.length + '/' + THEMES.length + ')</button><button data-a="tab" data-t="heroes" class="' + (tab === 'heroes' ? 'on' : '') + '">👑 Legends (' + p.heroes.length + '/' + HEROES.length + ')</button></div>' +
     '<div class="grid">' + body + '</div></section>';
   click(ui, async (a, b) => {
     const id = b.dataset.id;
@@ -414,6 +427,9 @@ function shopScreen(tab) {
       if (Profile.buyFinisher(id)) { Audio.chime(true); toast('Finishing move unlocked: ' + f.name + '!'); }
       return shopScreen(tab);
     }
+    if (a === 'hequip') { Profile.equipHero(id); showcase(); return shopScreen(tab); }
+    if (a === 'hbuy') { const h = heroById(id); if (Profile.buyHero(id)) { Audio.chime(true); Audio.roar(true); arena.roar(1); toast('👑 ' + h.name + ' joins your cause!'); Profile.equipHero(id); showcase(); } return shopScreen(tab); }
+    if (a === 'hpreview') return previewHero(id, tab);
     if (a === 'preview') return previewRace(id, tab);
     if (a === 'tpreview') return previewTheme(id, tab);
     if (a === 'tequip') { p.theme = id; Profile.save(); applyTheme(id); return shopScreen(tab); }
@@ -429,6 +445,18 @@ async function previewRace(id, tab) {
   await showcase(id, id);
   arena.focus({ x: 0, y: 0.6, z: 2.5 }, 7.5, 1.05, 0);
   if (screen === 'preview') $('.banner', ui).innerHTML = '<b>' + esc(r.name) + '</b> (' + r.tier + ')<br>' + esc(r.desc);
+}
+async function previewHero(id, tab) {
+  const h = heroById(id);
+  screen = 'preview';
+  ui.innerHTML = '<section class="screen home"><div class="banner" style="margin:0 auto">Summoning ' + esc(h.name) + '…</div><div class="foot"><button class="btn big" data-a="back">Back to the Armoury</button></div></section>';
+  click(ui, () => { showcase(); shopScreen(tab); });
+  if (showGame) showGame.destroy();
+  showGame = new Game(arena, { mode: 'replay', you: 'w', heroes: { w: { [h.slot]: id } }, whiteRace: P().race, blackRace: P().race }, null);
+  await showGame.start();
+  const sq = h.slot === 'k' ? 60 : 59; const x = (sq & 7) - 3.5, z = (sq >> 3) - 3.5;
+  arena.focus({ x, y: 0.9, z }, 4.2, 1.15, 0);
+  if (screen === 'preview') $('.banner', ui).innerHTML = '<b>👑 ' + esc(h.name) + '</b><br>' + esc(h.title) + (P().heroes.includes(id) ? '' : '<br><small>' + esc(heroRequirement(h)) + '</small>');
 }
 function previewTheme(id, tab) {
   screen = 'preview';
@@ -477,6 +505,21 @@ function lessonDone(g) {
 }
 
 // ---------------------------------------------------------------- achievements, replays, settings, credits
+function seasonScreen() {
+  screen = 'season';
+  const st = Profile.seasonState(), sh = seasonHeroes(st.id);
+  const inTier = st.tier >= TIERS ? XP_PER_TIER : st.xp - st.tier * XP_PER_TIER;
+  let rows = '';
+  for (let t = 1; t <= TIERS; t++) {
+    const r = tierReward(t, st.id), got = st.tier >= t;
+    rows += '<div class="item' + (got ? ' got' : '') + (r.kind === 'hero' ? ' legendrow' : '') + '"><div style="font-size:18px;width:34px;text-align:center">' + (got ? '✅' : t) + '</div><div class="t"><b>' + (r.kind === 'hero' ? '👑 ' : r.kind === 'chests' ? '🎁 ' : '🪙 ') + esc(r.label) + '</b></div></div>';
+  }
+  ui.innerHTML = '<section class="screen panel"><div class="head"><button class="iconbtn" data-a="back">←</button><h2>Season pass</h2></div>' +
+    '<div class="item got"><div style="font-size:28px">🎖</div><div class="t"><b>' + esc(seasonName(st.id)) + '</b><span>Tier ' + st.tier + ' of ' + TIERS + ' · ' + daysLeft() + ' days left · free for everyone</span><div class="quest"><div class="pb" style="flex:1"><i style="width:' + Math.round(inTier / XP_PER_TIER * 100) + '%"></i></div><span>' + inTier + '/' + XP_PER_TIER + ' XP</span></div></div></div>' +
+    '<p style="color:var(--dim);font-size:12px">Earn season XP from every battle (win 120, draw 80, loss 50), puzzles (30) and daily quests (60). This season’s champions: <b style="color:var(--gold)">' + esc(sh.q.name) + '</b> at tier 20 and <b style="color:var(--gold)">' + esc(sh.k.name) + '</b> at tier 30. A new season starts each month.</p>' +
+    '<div class="list">' + rows + '</div></section>';
+  click(ui, () => home());
+}
 function awardsScreen() {
   screen = 'awards';
   const p = P();
@@ -584,7 +627,7 @@ function awaitRoom(r, me) {
       const hostColor = d.hostWhite ? 'w' : 'b', you = r.host ? hostColor : (hostColor === 'w' ? 'b' : 'w');
       const seatOf = (c) => (c === hostColor ? d.host : d.guest);
       const opp = seatOf(you === 'w' ? 'b' : 'w');
-      startGame({ mode: 'online', you, whiteRace: seatOf('w').race, blackRace: seatOf('b').race, clock: d.clock, names: { w: seatOf('w').name, b: seatOf('b').name }, opp }).then(() => toast('You play ' + (you === 'w' ? 'White' : 'Black') + ' against ' + opp.name));
+      startGame({ mode: 'online', you, heroes: { w: seatOf('w').hero || null, b: seatOf('b').hero || null }, whiteRace: seatOf('w').race, blackRace: seatOf('b').race, clock: d.clock, names: { w: seatOf('w').name, b: seatOf('b').name }, opp }).then(() => toast('You play ' + (you === 'w' ? 'White' : 'Black') + ' against ' + opp.name));
       return;
     }
     if (room && game && game.o.mode === 'online') onRoom(d);

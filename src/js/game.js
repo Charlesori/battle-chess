@@ -1,7 +1,7 @@
 // One game on the board: rules, the 3D pieces, input, the computer player, clocks, hints, crowd reactions,
 // and every mode (computer, pass and play, campaign, online, puzzle, lesson, replay).
 import * as THREE from 'three';
-import { Piece3D, preloadRace } from './pieces3d.js';
+import { Piece3D, preloadRace, preloadHeroes } from './pieces3d.js';
 import { battle, moveTo, celebrate, clearScars, BattleState } from './battle.js';
 import { sqToXZ } from './arena.js';
 import { Audio } from './audio.js';
@@ -56,10 +56,11 @@ export class Game {
   get you() { return this.o.you; }
   isHuman(color) { return this.o.you === 'both' || this.o.you === color; }
   raceOf(color) { return color === 'w' ? this.o.whiteRace : this.o.blackRace; }
+  heroFor(pc) { const h = this.o.heroes && this.o.heroes[pc < 'a' ? 'w' : 'b']; const t = pc.toLowerCase(); return h && (t === 'k' || t === 'q') ? h[t] : null; }
 
   async start() {
     clearScars(this.arena);
-    await Promise.all([preloadRace(this.o.whiteRace), preloadRace(this.o.blackRace)]);
+    const hs = this.o.heroes || {}; await Promise.all([preloadRace(this.o.whiteRace), preloadRace(this.o.blackRace), preloadHeroes([hs.w && hs.w.k, hs.w && hs.w.q, hs.b && hs.b.k, hs.b && hs.b.q])]);
     if (this.o.moves) for (const m of this.o.moves) { const d = this.c.move(m); if (d) this.record(d, true); }
     await this.sync();
     this.arena.setSide(this.o.you === 'b' ? 'b' : 'w');
@@ -75,7 +76,7 @@ export class Game {
     const jobs = [];
     for (let s = 0; s < 64; s++) {
       const pc = this.c.b[s]; if (!pc) continue;
-      const p = new Piece3D(this.raceOf(pc < 'a' ? 'w' : 'b'), pc, s);
+      const p = new Piece3D(this.raceOf(pc < 'a' ? 'w' : 'b'), pc, s, this.heroFor(pc));
       const { x, z } = sqToXZ(s); p.group.position.set(x, 0.44, z);
       p.setIcons(Profile.p.settings.icons, this.arena.mode);
       this.arena.pieceLayer.add(p.group); this.pieces.set(s, p); jobs.push(p.ready);
@@ -208,7 +209,7 @@ export class Game {
     if (d.promo) {
       mover.dispose();
       const pc = d.piece < 'a' ? d.promo.toUpperCase() : d.promo.toLowerCase();
-      const np = new Piece3D(this.raceOf(d.piece < 'a' ? 'w' : 'b'), pc, d.to);
+      const np = new Piece3D(this.raceOf(d.piece < 'a' ? 'w' : 'b'), pc, d.to, this.heroFor(pc));
       const { x, z } = sqToXZ(d.to); np.group.position.set(x, 0.44, z); np.setIcons(Profile.p.settings.icons, this.arena.mode);
       this.arena.pieceLayer.add(np.group); this.pieces.set(d.to, np);
       await np.ready;

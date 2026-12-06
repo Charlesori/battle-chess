@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { raceById } from './races.js';
+import { heroById } from './heroes.js';
 
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
@@ -28,6 +29,7 @@ export function loadModel(name) {
   }, undefined, rej)));
   return cache.get(name);
 }
+export async function preloadHeroes(ids) { await Promise.all((ids || []).filter(Boolean).map((id) => loadModel(heroById(id).m).catch(() => null))); }
 export async function preloadRace(id) { const r = raceById(id); if (r.classic) return; await Promise.all(Object.values(r.pieces).map((p) => loadModel(p.m).catch(() => null))); }
 
 // Which animation clip plays each role, by name, best match first.
@@ -92,7 +94,8 @@ function iconTexture(piece) {
 
 // ---------------------------------------------------------------- the piece object
 export class Piece3D {
-  constructor(raceId, piece, sq) {
+  constructor(raceId, piece, sq, heroId) {
+    this.hero = heroId ? heroById(heroId) : null;
     this.piece = piece; this.type = piece.toLowerCase(); this.white = piece < 'a'; this.raceId = raceId; this.sq = sq;
     this.group = new THREE.Group(); this.group.userData.sq = sq; this.group.userData.piece = this;
     this.body = new THREE.Group(); this.group.add(this.body);
@@ -112,8 +115,12 @@ export class Piece3D {
 
   async build() {
     const race = raceById(this.raceId);
+    if (this.hero) return this.buildModel({ m: this.hero.m, h: this.hero.h, tint: this.hero.tint, wide: this.hero.wide }, true);
     if (race.classic) { this.model = classicMesh(this.type, this.white); this.body.add(this.model); this.height = 1.1; this.placeIcon(); return; }
-    const spec = race.pieces[this.type];
+    return this.buildModel(race.pieces[this.type], false);
+  }
+
+  async buildModel(spec, hero) {
     let g;
     try { g = await loadModel(spec.m); } catch (e) { this.model = classicMesh(this.type, this.white); this.body.add(this.model); this.height = 1.1; this.placeIcon(); return; }
     const m = SkeletonUtils.clone(g.scene);
@@ -123,7 +130,7 @@ export class Piece3D {
     m.position.set(-g.center.x * scale * wide, -g.minY * scale + 0.06 + (spec.fly || 0), -g.center.z * scale * wide);
     // Colour: race tint, and darker armour for the black army so the sides read apart.
     const tint = new THREE.Color(spec.tint || '#ffffff');
-    if (!this.white) tint.multiplyScalar(0.62);
+    if (!this.white && !hero) tint.multiplyScalar(0.62);
     m.traverse((o) => {
       if (!o.isMesh) return;
       o.material = (Array.isArray(o.material) ? o.material : [o.material]).map((mt) => { const c = mt.clone(); if (c.color) c.color.multiply(tint); return c; });
@@ -138,7 +145,25 @@ export class Piece3D {
     for (const role of Object.keys(ROLE)) { const c = findClip(this.clips, role); if (c) this.actions[role] = this.mixer.clipAction(c); }
     if (this.actions.idle) { this.actions.idle.play(); this.actions.idle.time = Math.random() * this.actions.idle.getClip().duration; }
     this.current = this.actions.idle;
+    if (hero) this.addRegalia();
     this.placeIcon();
+  }
+
+  // Legendary heroes: a golden crown, a glowing aura and drifting sparkles.
+  addRegalia() {
+    const h = this.hero, gold = new THREE.MeshStandardMaterial({ color: '#ffd24a', metalness: 0.9, roughness: 0.25, emissive: '#4a3000' });
+    const crown = new THREE.Group();
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.12, 0.07, 16, 1, true), gold); band.material.side = THREE.DoubleSide; crown.add(band);
+    for (let i = 0; i < 6; i++) { const t = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.09, 4), gold); const a = (i / 6) * Math.PI * 2; t.position.set(Math.cos(a) * 0.12, 0.07, Math.sin(a) * 0.12); crown.add(t); }
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.03), new THREE.MeshBasicMaterial({ color: h.aura })); gem.position.set(0, 0.0, 0.13); crown.add(gem);
+    crown.position.y = this.height + 0.06; this.crown = crown; this.body.add(crown);
+    const aura = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.46, 40), new THREE.MeshBasicMaterial({ color: h.aura, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    aura.rotation.x = -Math.PI / 2; aura.position.y = 0.075; this.aura = aura; this.group.add(aura);
+    const n = 14, geo = new THREE.BufferGeometry(), arr = new Float32Array(n * 3);
+    geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    this.sparkle = { geo, arr, n, seed: Array.from({ length: n }, () => [Math.random() * 6.28, Math.random() * this.height, 0.25 + Math.random() * 0.15]) };
+    this.group.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: h.aura, size: 0.06, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })));
+    const light = new THREE.PointLight(h.aura, 1.2, 2.2); light.position.y = 0.6; this.group.add(light);
   }
 
   placeIcon() { this.icon.position.y = (this.height || 1) + 0.38; }
@@ -177,6 +202,12 @@ export class Piece3D {
       if (Math.abs(d) < 0.01) this.targetFacing = null;
     }
     if (this.fly && !this.dead) this.body.position.y = Math.sin(performance.now() / 500 + this.sq) * 0.05;
+    if (this.sparkle) {
+      const t = performance.now() / 1000, sp = this.sparkle;
+      for (let i = 0; i < sp.n; i++) { const [a, y0, r] = sp.seed[i]; const yy = (y0 + t * 0.35) % (this.height || 1); sp.arr[i * 3] = Math.cos(a + t * 0.8) * r; sp.arr[i * 3 + 1] = 0.1 + yy; sp.arr[i * 3 + 2] = Math.sin(a + t * 0.8) * r; }
+      sp.geo.attributes.position.needsUpdate = true;
+      if (this.aura) this.aura.material.opacity = 0.4 + Math.sin(t * 2) * 0.15;
+    }
   }
 
   setOpacity(o) {

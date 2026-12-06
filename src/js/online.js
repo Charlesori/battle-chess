@@ -63,7 +63,7 @@ export const Online = {
   },
 
   // ---- rooms
-  seat(profile, rating) { return { uid: this.uid, name: profile.name, race: profile.race, rating: rating || 1200 }; },
+  seat(profile, rating) { return { uid: this.uid, name: profile.name, race: profile.race, hero: profile.hero || null, rating: rating || 1200 }; },
   async quickMatch(profile, rating, clock) {
     const open = await this.db.collection('rooms').where('status', '==', 'open').limit(15).get();
     const now = Date.now();

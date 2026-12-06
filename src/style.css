@@ -139,3 +139,6 @@ table.lb tr.me td { color: var(--gold); font-weight: 700; }
 .code { font: 700 38px ui-monospace, monospace; letter-spacing: .25em; text-align: center; color: var(--gold); margin: 8px 0; }
 .card .fin { font-size: 11px; color: #ffcf7a; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .mini { padding: 2px 6px; border-radius: 6px; background: #5a3e26; border: 1px solid #a07a44; font-size: 11px; font-weight: 700; }
+.card.legend { border-color: color-mix(in srgb, var(--aura) 55%, #5a4028); background: radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--aura) 22%, transparent), transparent 70%), linear-gradient(180deg, #33251a, #22180f); }
+.card.locked h3 { opacity: .75; }
+.item.legendrow { border-color: var(--gold); background: linear-gradient(90deg, rgba(242,193,78,.18), var(--panel)); }

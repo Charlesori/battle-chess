@@ -1,6 +1,8 @@
 // The player's profile and the reward economy: gold, XP levels, war chests, daily quests, achievements and the campaign.
 import { RACES, raceById } from './races.js';
 import { THEMES } from './themes.js';
+import { HEROES, heroById } from './heroes.js';
+import { seasonId, TIERS, XP_PER_TIER, tierReward } from './season.js';
 import { FINISHERS, FINISHER_WINS, FINISHER_COST, finisherOf } from './finishers.js';
 
 const KEY = 'bc-profile-v1';
@@ -58,7 +60,7 @@ function fresh() {
   return {
     name: 'Challenger', gold: 150, xp: 0, level: 1, races: ['classic'], themes: ['meadow'], race: 'classic', theme: 'meadow',
     stats: { games: 0, wins: 0, losses: 0, draws: 0, captures: 0, promotions: 0, mates: 0, puzzles: 0, onlineWins: 0, onlineGames: 0, blitzWins: 0, blitzGames: 0, queens: 0, beatLevel: 0 },
-    achievements: [], campaign: 0, quests: null, lastLogin: null, streak: 0, rating: 1200, chests: 0, history: [], puzzleDone: [], tutorial: false, finishers: [], raceWins: {},
+    achievements: [], campaign: 0, quests: null, lastLogin: null, streak: 0, rating: 1200, chests: 0, history: [], puzzleDone: [], tutorial: false, finishers: [], raceWins: {}, heroes: [], hero: { k: null, q: null }, season: null,
     settings: { music: 0.55, sfx: 0.9, crowd: 0.6, battles: 'full', icons: 'top', quality: 'high', camera: '3d', coach: true, time: 'real', weather: 'random', commentator: true, gore: true, vibrate: true },
   };
 }
@@ -67,7 +69,7 @@ export const Profile = {
   p: null, listeners: new Set(),
   load() {
     try { this.p = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { this.p = fresh(); }
-    this.p.stats = Object.assign(fresh().stats, this.p.stats); this.p.finishers = this.p.finishers || []; this.p.raceWins = this.p.raceWins || {}; this.p.settings = Object.assign(fresh().settings, this.p.settings);
+    this.p.stats = Object.assign(fresh().stats, this.p.stats); this.p.finishers = this.p.finishers || []; this.p.raceWins = this.p.raceWins || {}; this.p.heroes = this.p.heroes || []; this.p.hero = this.p.hero || { k: null, q: null }; this.p.settings = Object.assign(fresh().settings, this.p.settings);
     if (!['top', 'always', 'off'].includes(this.p.settings.icons)) this.p.settings.icons = 'top';
     return this.p;
   },
@@ -87,6 +89,7 @@ export const Profile = {
       const pool = QUEST_POOL.slice().sort(() => Math.random() - 0.5).slice(0, 3);
       p.quests = { day: d, list: pool.map((q) => ({ id: q.id, text: q.text, goal: q.goal, stat: q.stat, gold: q.gold, start: p.stats[q.stat] || 0, done: false })) };
     }
+    this.checkHeroes(null);
     this.save(); return out;
   },
   questProgress(q) { return Math.min(q.goal, (this.p.stats[q.stat] || 0) - q.start); },
@@ -107,8 +110,56 @@ export const Profile = {
     // Rarely, a chest holds an arena theme the player does not own yet.
     const lockedThemes = THEMES.filter((t) => !p.themes.includes(t.id) && t.price <= 1600);
     if (r < 0.12 && lockedThemes.length) { const t = lockedThemes[Math.floor(Math.random() * lockedThemes.length)]; p.themes.push(t.id); out.theme = t.name; out.gold = Math.floor(gold / 2); }
+    const chestHeroes = HEROES.filter((h) => h.unlock.type === 'chest' && !p.heroes.includes(h.id));
+    if (Math.random() < 0.04 && chestHeroes.length) { const h = chestHeroes[Math.floor(Math.random() * chestHeroes.length)]; p.heroes.push(h.id); out.hero = h.name; }
     p.gold += out.gold; this.save(); return out;
   },
+
+  // ---- season pass
+  seasonState() {
+    const id = seasonId();
+    if (!this.p.season || this.p.season.id !== id) this.p.season = { id, xp: 0, tier: 0 };
+    return this.p.season;
+  },
+  addSeasonXp(n, out) {
+    const s = this.seasonState(), got = [];
+    s.xp += n;
+    while (s.tier < TIERS && s.xp >= (s.tier + 1) * XP_PER_TIER) {
+      s.tier++;
+      const r = tierReward(s.tier, s.id);
+      if (r.kind === 'gold') this.p.gold += r.gold;
+      if (r.kind === 'chests') this.p.chests += r.n;
+      if (r.kind === 'hero') this.grantHero(r.hero);
+      got.push('Season tier ' + s.tier + ': ' + r.label);
+    }
+    if (out) out.unlocks.push(...got);
+    return got;
+  },
+  // ---- legendary heroes
+  grantHero(id) { if (!this.p.heroes.includes(id)) { this.p.heroes.push(id); return true; } return false; },
+  buyHero(id) { const h = heroById(id), p = this.p; if (!h || h.unlock.type !== 'gold' || p.heroes.includes(id) || p.gold < h.unlock.cost) return false; p.gold -= h.unlock.cost; p.heroes.push(id); this.save(); return true; },
+  heroProgress(h) {
+    const p = this.p, u = h.unlock;
+    if (u.type === 'level') return [p.level, u.n];
+    if (u.type === 'campaign') return [Math.min(p.campaign, u.ch), u.ch];
+    if (u.type === 'rating') return [p.stats.onlineGames ? p.rating : 0, u.n];
+    if (u.type === 'streak') return [p.streak, u.n];
+    if (u.type === 'season') return [this.seasonState().tier, u.tier];
+    return null;
+  },
+  checkHeroes(out) {
+    const p = this.p, got = [];
+    for (const h of HEROES) {
+      if (p.heroes.includes(h.id)) continue;
+      const u = h.unlock;
+      const ok = (u.type === 'level' && p.level >= u.n) || (u.type === 'campaign' && p.campaign >= u.ch) || (u.type === 'achievement' && p.achievements.includes(u.id)) ||
+        (u.type === 'rating' && p.stats.onlineGames > 0 && p.rating >= u.n) || (u.type === 'streak' && p.streak >= u.n);
+      if (ok) { p.heroes.push(h.id); got.push(h); }
+    }
+    if (out) got.forEach((h) => out.unlocks.push('Legendary hero: ' + h.name));
+    return got;
+  },
+  equipHero(id) { const h = heroById(id); if (!h || !this.p.heroes.includes(id)) return; this.p.hero[h.slot] = this.p.hero[h.slot] === id ? null : id; this.save(); },
 
   // ---- shop
   canBuyRace(r) { return r.unlock.type === 'gold' || r.unlock.type === 'campaign'; },
@@ -151,13 +202,16 @@ export const Profile = {
       if (p.raceWins[g.myRace] >= FINISHER_WINS && !p.finishers.includes(g.myRace)) { p.finishers.push(g.myRace); out.unlocks.push('Finishing move: ' + finisherOf(g.myRace).name); }
     }
     // Daily quests.
-    for (const q of (p.quests && p.quests.list) || []) if (!q.done && this.questProgress(q) >= q.goal) { q.done = true; out.gold += q.gold; out.lines.push(['Quest: ' + q.text, q.gold]); }
+    for (const q of (p.quests && p.quests.list) || []) if (!q.done && this.questProgress(q) >= q.goal) { q.done = true; out.gold += q.gold; out.lines.push(['Quest: ' + q.text, q.gold]); this.addSeasonXp(60, out); }
     // XP.
     out.xp = (g.result === 'win' ? 40 : g.result === 'draw' ? 25 : 15) + g.captures * 2 + (g.mode === 'ai' ? g.level * 5 : 0);
     if (g.mode === 'local') out.xp = Math.round(out.xp / 3);
     out.levels = this.addXp(out.xp);
     p.gold += out.gold;
     out.achievements = this.checkAchievements(out);
+    out.season = g.mode === 'local' ? 0 : g.result === 'win' ? 120 : g.result === 'draw' ? 80 : 50;
+    if (out.season) this.addSeasonXp(out.season, out);
+    this.checkHeroes(out);
     p.history.unshift({ when: Date.now(), mode: g.mode, result: g.result, moves: g.uci || [], start: g.startFen || null, white: g.whiteName, black: g.blackName, wr: g.whiteRace, br: g.blackRace, theme: p.theme });
     p.history = p.history.slice(0, 30);
     this.save();
@@ -174,8 +228,8 @@ export const Profile = {
   },
   solvedPuzzle(id) {
     const p = this.p; if (p.puzzleDone.includes(id)) return 0;
-    p.puzzleDone.push(id); p.stats.puzzles++; p.gold += 15; this.addXp(10);
+    p.puzzleDone.push(id); p.stats.puzzles++; p.gold += 15; this.addXp(10); this.addSeasonXp(30);
     for (const q of (p.quests && p.quests.list) || []) if (!q.done && this.questProgress(q) >= q.goal) { q.done = true; p.gold += q.gold; }
-    this.checkAchievements(null); this.save(); return 15;
+    this.checkAchievements(null); this.checkHeroes(null); this.save(); return 15;
   },
 };
