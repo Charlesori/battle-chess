@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { Piece3D, preloadRace, preloadHeroes } from './pieces3d.js';
 import { battle, moveTo, travel, celebrate, clearScars, BattleState, finisher } from './battle.js';
-import { powerOf, targets as powerTargets, apply as powerApply, aiChoose, POWER_FROM_MOVE } from './abilities.js';
+import { heroPower, powerOf, targets as powerTargets, apply as powerApply, aiChoose, POWER_FROM_MOVE } from './abilities.js';
 import { finisherOf } from './finishers.js';
 import { raceById } from './races.js';
+import { heroById } from './heroes.js';
 import { sqToXZ } from './arena.js';
 import { Audio } from './audio.js';
 import { Profile } from './progress.js';
@@ -53,7 +54,7 @@ export class Game {
     this.lastEval = null;
     this.step = 0; // puzzle step
     this.plies = 0;
-    if (o.mode === 'realms') this.power = { w: { p: powerOf(o.whiteRace), used: false }, b: { p: powerOf(o.blackRace), used: false } };
+    if (o.mode === 'realms') { const hp = (c, race) => { const k = o.heroes && o.heroes[c] && o.heroes[c].k; return k ? heroPower(heroById(k)) : powerOf(race); }; this.power = { w: { p: hp('w', o.whiteRace), used: false }, b: { p: hp('b', o.blackRace), used: false } }; }
     if (o.clock) this.clock = { w: o.clockLeft ? o.clockLeft.w : o.clock.base * 1000, b: o.clockLeft ? o.clockLeft.b : o.clock.base * 1000, inc: (o.clock.inc || 0) * 1000, running: null, last: 0 };
     this.tick = this.tick.bind(this);
   }
@@ -71,6 +72,7 @@ export class Game {
     await this.sync();
     this.arena.setSide(this.o.you === 'b' ? 'b' : 'w');
     this.timer = setInterval(this.tick, 100);
+    if (this.ui && this.o.mode !== 'replay') this.pieces.forEach((p) => { if (p.hero && (p.stars || 0) >= 2) { const pos = p.group.position.clone(); setTimeout(() => { finisher(this.arena, 'smite', p.hero.aura, pos, pos); Audio.cry(raceById(p.raceId).cry || 'human'); this.arena.roar(0.9); if (p.hasRole('cheer')) p.play('cheer', { once: true }); }, 1500 + Math.random() * 800); } });
     if (this.o.mode !== 'replay' && this.o.mode !== 'lesson' && this.ui) setTimeout(() => Audio.say('start'), 1200);
     this.emit('update');
     this.next();
@@ -197,7 +199,8 @@ export class Game {
         this.dying = [victim];
         // En passant: walk to the victim's square first, then onto the target square.
         const mine = this.isHuman(d.piece < 'a' ? 'w' : 'b') && this.o.you !== 'both';
-        const fin = (mine || this.o.mode === 'local') && (Profile.p.finishers || []).includes(mover.raceId);
+        const heroFin = mover.hero && (Profile.p.stars[mover.hero.id] || 0) >= 4 && mine;
+        const fin = heroFin || ((mine || this.o.mode === 'local') && (Profile.p.finishers || []).includes(mover.raceId));
         BattleState.gore = Profile.p.settings.gore !== false; BattleState.vibrate = Profile.p.settings.vibrate !== false;
         this.emit('battle', true);
         await battle(A, mover, victim, d.flag === 'e' ? vs : d.to, mode, { finisher: fin });

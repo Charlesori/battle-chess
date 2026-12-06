@@ -19,6 +19,7 @@ export const POWERS = {
   zombies: P('raise', 'Rise Again'), skyfolk: P('blink', 'Take Wing'),
 };
 export const powerOf = (race) => POWERS[race] || POWERS.classic;
+export const heroPower = (h) => P(h.power.type, h.power.name);
 
 const own = (p, c) => p && ((p < 'a') === (c === 'w'));
 const startPawns = (c) => 8;

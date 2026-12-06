@@ -96,6 +96,7 @@ function iconTexture(piece) {
 export class Piece3D {
   constructor(raceId, piece, sq, heroId) {
     this.hero = heroId ? heroById(heroId) : null;
+    this.stars = this.hero ? ((window.__heroStars || {})[heroId] || 0) : 0;
     this.piece = piece; this.type = piece.toLowerCase(); this.white = piece < 'a'; this.raceId = raceId; this.sq = sq;
     this.group = new THREE.Group(); this.group.userData.sq = sq; this.group.userData.piece = this;
     this.body = new THREE.Group(); this.group.add(this.body);
@@ -156,10 +157,12 @@ export class Piece3D {
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.12, 0.07, 16, 1, true), gold); band.material.side = THREE.DoubleSide; crown.add(band);
     for (let i = 0; i < 6; i++) { const t = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.09, 4), gold); const a = (i / 6) * Math.PI * 2; t.position.set(Math.cos(a) * 0.12, 0.07, Math.sin(a) * 0.12); crown.add(t); }
     const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.03), new THREE.MeshBasicMaterial({ color: h.aura })); gem.position.set(0, 0.0, 0.13); crown.add(gem);
-    crown.position.y = this.height + 0.06; this.crown = crown; this.body.add(crown);
+    crown.position.y = this.height + 0.06; crown.scale.setScalar(1 + 0.08 * this.stars); this.crown = crown; this.body.add(crown);
+    // Five stars: a mythic glow over the whole figure.
+    if (this.stars >= 5) this.model.traverse((o) => { if (o.isMesh && o.material && o.material.emissive) { o.material.emissive.set(h.aura); o.material.emissiveIntensity = 0.35; } });
     const aura = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.46, 40), new THREE.MeshBasicMaterial({ color: h.aura, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     aura.rotation.x = -Math.PI / 2; aura.position.y = 0.075; this.aura = aura; this.group.add(aura);
-    const n = 14, geo = new THREE.BufferGeometry(), arr = new Float32Array(n * 3);
+    const n = 14 + this.stars * 8, geo = new THREE.BufferGeometry(), arr = new Float32Array(n * 3);
     geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
     this.sparkle = { geo, arr, n, seed: Array.from({ length: n }, () => [Math.random() * 6.28, Math.random() * this.height, 0.25 + Math.random() * 0.15]) };
     this.group.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: h.aura, size: 0.06, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })));
@@ -206,7 +209,7 @@ export class Piece3D {
       const t = performance.now() / 1000, sp = this.sparkle;
       for (let i = 0; i < sp.n; i++) { const [a, y0, r] = sp.seed[i]; const yy = (y0 + t * 0.35) % (this.height || 1); sp.arr[i * 3] = Math.cos(a + t * 0.8) * r; sp.arr[i * 3 + 1] = 0.1 + yy; sp.arr[i * 3 + 2] = Math.sin(a + t * 0.8) * r; }
       sp.geo.attributes.position.needsUpdate = true;
-      if (this.aura) this.aura.material.opacity = 0.4 + Math.sin(t * 2) * 0.15;
+      if (this.aura) this.aura.material.opacity = 0.4 + this.stars * 0.08 + Math.sin(t * 2) * 0.15;
     }
   }
 

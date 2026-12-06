@@ -457,7 +457,8 @@ export async function battle(arena, attacker, victim, toSq, mode, opts) {
   // ---- finishing move, underdog celebrations
   if (useFinisher) {
     S(() => Audio.say('finisher', true));
-    await finisher(arena, finisherOf(attacker.raceId).style, finisherOf(attacker.raceId).color, V, attacker.group.position);
+    const F = attacker.hero && attacker.stars >= 4 ? { style: ['smite', 'storm', 'moonfall', 'rage'][attacker.hero.id.length % 4], color: attacker.hero.aura } : finisherOf(attacker.raceId);
+    await finisher(arena, F.style, F.color, V, attacker.group.position);
     power = Math.max(power, 2.4);
   }
   if (underdog && full) S(() => { Audio.say('upset', true); Audio.roar(true); Audio.applause(); arena.roar(1); confetti(arena); });

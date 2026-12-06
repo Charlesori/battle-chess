@@ -1,7 +1,7 @@
 // The player's profile and the reward economy: gold, XP levels, war chests, daily quests, achievements and the campaign.
 import { RACES, raceById } from './races.js';
 import { THEMES } from './themes.js';
-import { HEROES, heroById } from './heroes.js';
+import { HEROES, heroById, passiveValue, MAX_STARS } from './heroes.js';
 import { seasonId, TIERS, XP_PER_TIER, tierReward } from './season.js';
 import { FINISHERS, FINISHER_WINS, FINISHER_COST, finisherOf } from './finishers.js';
 
@@ -60,7 +60,7 @@ function fresh() {
   return {
     name: 'Challenger', gold: 150, xp: 0, level: 1, races: ['classic'], themes: ['meadow'], race: 'classic', theme: 'meadow',
     stats: { games: 0, wins: 0, losses: 0, draws: 0, captures: 0, promotions: 0, mates: 0, puzzles: 0, onlineWins: 0, onlineGames: 0, blitzWins: 0, blitzGames: 0, queens: 0, beatLevel: 0 },
-    achievements: [], campaign: 0, quests: null, lastLogin: null, streak: 0, rating: 1200, chests: 0, history: [], puzzleDone: [], tutorial: false, finishers: [], raceWins: {}, heroes: [], hero: { k: null, q: null }, season: null,
+    achievements: [], campaign: 0, quests: null, lastLogin: null, streak: 0, rating: 1200, chests: 0, history: [], puzzleDone: [], tutorial: false, finishers: [], raceWins: {}, heroes: [], hero: { k: null, q: null }, season: null, shards: { rare: 0, epic: 0, legendary: 0 }, stars: {}, pity: 0,
     settings: { music: 0.55, sfx: 0.9, crowd: 0.6, battles: 'full', icons: 'top', quality: 'high', camera: '3d', coach: true, time: 'real', weather: 'random', commentator: true, gore: true, vibrate: true },
   };
 }
@@ -69,7 +69,7 @@ export const Profile = {
   p: null, listeners: new Set(),
   load() {
     try { this.p = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { this.p = fresh(); }
-    this.p.stats = Object.assign(fresh().stats, this.p.stats); this.p.finishers = this.p.finishers || []; this.p.raceWins = this.p.raceWins || {}; this.p.heroes = this.p.heroes || []; this.p.hero = this.p.hero || { k: null, q: null }; this.p.settings = Object.assign(fresh().settings, this.p.settings);
+    this.p.stats = Object.assign(fresh().stats, this.p.stats); this.p.finishers = this.p.finishers || []; this.p.raceWins = this.p.raceWins || {}; this.p.heroes = this.p.heroes || []; this.p.hero = this.p.hero || { k: null, q: null }; this.p.shards = Object.assign({ rare: 0, epic: 0, legendary: 0 }, this.p.shards); this.p.stars = this.p.stars || {}; this.p.pity = this.p.pity || 0; this.p.settings = Object.assign(fresh().settings, this.p.settings);
     if (!['top', 'always', 'off'].includes(this.p.settings.icons)) this.p.settings.icons = 'top';
     return this.p;
   },
@@ -110,6 +110,8 @@ export const Profile = {
     // Rarely, a chest holds an arena theme the player does not own yet.
     const lockedThemes = THEMES.filter((t) => !p.themes.includes(t.id) && t.price <= 1600);
     if (r < 0.12 && lockedThemes.length) { const t = lockedThemes[Math.floor(Math.random() * lockedThemes.length)]; p.themes.push(t.id); out.theme = t.name; out.gold = Math.floor(gold / 2); }
+    const sr = Math.random();
+    if (sr < 0.02) { p.shards.legendary += 1; out.shards = '1 Legendary shard'; } else if (sr < 0.17) { p.shards.epic += 1; out.shards = '1 Epic shard'; } else if (sr < 0.67) { const n = 1 + Math.floor(Math.random() * 3); p.shards.rare += n; out.shards = n + ' Rare shards'; }
     const chestHeroes = HEROES.filter((h) => h.unlock.type === 'chest' && !p.heroes.includes(h.id));
     if (Math.random() < 0.04 && chestHeroes.length) { const h = chestHeroes[Math.floor(Math.random() * chestHeroes.length)]; p.heroes.push(h.id); out.hero = h.name; }
     p.gold += out.gold; this.save(); return out;
@@ -130,11 +132,37 @@ export const Profile = {
       if (r.kind === 'gold') this.p.gold += r.gold;
       if (r.kind === 'chests') this.p.chests += r.n;
       if (r.kind === 'hero') this.grantHero(r.hero);
+      if (r.kind === 'shards') this.p.shards[r.shard] += r.n;
       got.push('Season tier ' + s.tier + ': ' + r.label);
     }
     if (out) out.unlocks.push(...got);
     return got;
   },
+  // ---- shards, the summon altar and awakening
+  addShards(kind, n, out) { this.p.shards[kind] += n; if (out) out.lines.push([({ rare: '💠 Rare', epic: '🔮 Epic', legendary: '🌟 Legendary' })[kind] + ' shards ×' + n, 0]); },
+  // Total bonus (in %) from the passives of the two heroes leading your army.
+  bonus(kind) {
+    let v = 0;
+    for (const slot of ['k', 'q']) { const id = this.p.hero[slot], h = id && heroById(id); if (h && h.passive === kind) v += passiveValue(h, this.p.stars[id] || 0); }
+    return v;
+  },
+  summon(kind) {
+    const p = this.p; if (p.shards[kind] < 10) return null;
+    p.shards[kind] -= 10;
+    let rarity;
+    if (kind === 'legendary') rarity = 'Legendary';
+    else if (kind === 'epic') { p.pity++; rarity = p.pity >= 30 || Math.random() < 0.2 ? 'Legendary' : 'Epic'; }
+    else { const r = Math.random(); rarity = r < 0.01 ? 'Legendary' : r < 0.15 ? 'Epic' : 'Rare'; }
+    if (rarity === 'Legendary') p.pity = 0;
+    const pool = HEROES.filter((h) => h.rarity === rarity && h.unlock.type !== 'season' && (h.unlock.type === 'summon' || p.heroes.includes(h.id)));
+    const h = pool[Math.floor(Math.random() * pool.length)];
+    const out = { hero: h, isNew: false, stars: 0, refund: 0 };
+    if (!p.heroes.includes(h.id)) { p.heroes.push(h.id); out.isNew = true; }
+    else if ((p.stars[h.id] || 0) < MAX_STARS) { p.stars[h.id] = (p.stars[h.id] || 0) + 1; out.stars = p.stars[h.id]; }
+    else { const k = h.rarity === 'Legendary' ? 'epic' : 'rare'; p.shards[k] += 5; out.refund = 5; out.refundKind = k; }
+    this.save(); return out;
+  },
+
   // ---- legendary heroes
   grantHero(id) { if (!this.p.heroes.includes(id)) { this.p.heroes.push(id); return true; } return false; },
   buyHero(id) { const h = heroById(id), p = this.p; if (!h || h.unlock.type !== 'gold' || p.heroes.includes(id) || p.gold < h.unlock.cost) return false; p.gold -= h.unlock.cost; p.heroes.push(id); this.save(); return true; },
@@ -202,14 +230,23 @@ export const Profile = {
       if (p.raceWins[g.myRace] >= FINISHER_WINS && !p.finishers.includes(g.myRace)) { p.finishers.push(g.myRace); out.unlocks.push('Finishing move: ' + finisherOf(g.myRace).name); }
     }
     // Daily quests.
-    for (const q of (p.quests && p.quests.list) || []) if (!q.done && this.questProgress(q) >= q.goal) { q.done = true; out.gold += q.gold; out.lines.push(['Quest: ' + q.text, q.gold]); this.addSeasonXp(60, out); }
+    for (const q of (p.quests && p.quests.list) || []) if (!q.done && this.questProgress(q) >= q.goal) { q.done = true; out.gold += q.gold; out.lines.push(['Quest: ' + q.text, q.gold]); this.addSeasonXp(60, out); this.addShards('rare', 1, out); }
     // XP.
     out.xp = (g.result === 'win' ? 40 : g.result === 'draw' ? 25 : 15) + g.captures * 2 + (g.mode === 'ai' ? g.level * 5 : 0);
     if (g.mode === 'local') out.xp = Math.round(out.xp / 3);
+    out.xp = Math.round(out.xp * (1 + this.bonus('xp') / 100));
     out.levels = this.addXp(out.xp);
     p.gold += out.gold;
     out.achievements = this.checkAchievements(out);
+    // Shards.
+    if (g.mode !== 'local' && g.result === 'win') { if (g.online) this.addShards('epic', 1, out); else this.addShards('rare', g.level >= 3 ? 2 : 1, out); }
+    if (g.campaign && out.lines.some((l) => l[0] === 'Chapter complete')) this.addShards(g.campaign >= CAMPAIGN.length ? 'legendary' : 'epic', g.campaign >= CAMPAIGN.length ? 3 : 3, out);
+    if (g.mode !== 'local' && Math.random() * 100 < this.bonus('shards')) this.addShards('epic', 1, out);
+    if (out.achievements.length) this.addShards('epic', 2 * out.achievements.length, out);
+    // Hero passives.
+    const gb = this.bonus('gold'); if (gb && out.gold) { const extra = Math.round(out.gold * gb / 100); out.gold += extra; p.gold += extra; out.lines.push(['Hero bonus', extra]); }
     out.season = g.mode === 'local' ? 0 : g.result === 'win' ? 120 : g.result === 'draw' ? 80 : 50;
+    out.season = Math.round(out.season * (1 + this.bonus('season') / 100));
     if (out.season) this.addSeasonXp(out.season, out);
     this.checkHeroes(out);
     p.history.unshift({ when: Date.now(), mode: g.mode, result: g.result, moves: g.uci || [], start: g.startFen || null, white: g.whiteName, black: g.blackName, wr: g.whiteRace, br: g.blackRace, theme: p.theme });

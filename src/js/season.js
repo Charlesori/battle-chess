@@ -16,6 +16,9 @@ export function tierReward(t, id) {
   if (t === 20) return { kind: 'hero', hero: sh.q.id, label: 'Legendary queen: ' + sh.q.name };
   if (t === 10 || t === 25) return { kind: 'chests', n: 3, label: '3 war chests' };
   if (t === 15) return { kind: 'gold', gold: 600, label: '600 gold' };
+  if (t === 28) return { kind: 'shards', shard: 'legendary', n: 3, label: '3 Legendary shards' };
+  if (t === 12 || t === 18 || t === 24) return { kind: 'shards', shard: 'epic', n: 5, label: '5 Epic shards' };
+  if (t % 3 === 0) return { kind: 'shards', shard: 'rare', n: 5, label: '5 Rare shards' };
   if (t % 5 === 0) return { kind: 'chests', n: 1, label: 'War chest' };
   return { kind: 'gold', gold: 40 + t * 6, label: (40 + t * 6) + ' gold' };
 }

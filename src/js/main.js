@@ -10,7 +10,7 @@ import { dailyPuzzle, puzzleAt, loadPuzzles } from './puzzles.js';
 import { Online, tierOf, weekId } from './online.js';
 import { preloadRace } from './pieces3d.js';
 import { skipBattle, BattleState } from './battle.js';
-import { HEROES, heroById, heroRequirement } from './heroes.js';
+import { HEROES, heroById, heroRequirement, RARITY_COLORS, passiveText, MAX_STARS } from './heroes.js';
 import { seasonId, seasonName, daysLeft, tierReward, TIERS, XP_PER_TIER, seasonHeroes } from './season.js';
 import { powerOf, POWER_FROM_MOVE } from './abilities.js';
 import { finisherOf, FINISHER_WINS, FINISHER_COST } from './finishers.js';
@@ -59,6 +59,7 @@ function click(root, fn) { root.onclick = (e) => { const b = e.target.closest('[
 // ---------------------------------------------------------------- boot
 async function boot() {
   Profile.load();
+  window.__heroStars = P().stars;
   Audio.init(P().settings);
   setLoad(10, 'Raising the stadium…');
   arena = new Arena($('#scene'), P().settings.quality);
@@ -146,11 +147,12 @@ function home() {
     '<button class="btn" data-a="awards">🏆 Achievements<small>' + p.achievements.length + ' of ' + ACHIEVEMENTS.length + '</small></button>' +
     '<button class="btn" data-a="learn">📜 Learn chess<small>Lessons</small></button>' +
     '<button class="btn" data-a="replays">🎬 Replays</button>' +
+    '<button class="btn" data-a="summon">🔮 Summon heroes<small>💠' + p.shards.rare + ' 🔮' + p.shards.epic + ' 🌟' + p.shards.legendary + '</small></button>' +
     '<button class="btn" data-a="season">🎖 Season pass<small>Tier ' + Profile.seasonState().tier + ' of ' + TIERS + '</small></button>' +
     '</div><div class="ver" id="ver">' + (NATIVE ? 'Battle Chess beta ' + (window.APP_VERSION || 'dev') : 'Battle Chess web preview') + '</div></div></section>';
   click(ui, (a) => ({
     play: () => playSetup('ai'), resume: () => { const s = Game.saved(); if (s) startGame(s); }, campaign: campaignScreen, online: onlineScreen, shop: () => shopScreen('races'), puzzle: () => puzzleScreen(),
-    awards: awardsScreen, season: seasonScreen, learn: lessonsScreen, replays: replaysScreen, credits: creditsScreen, settings: settingsScreen, chest: openChest, upd: () => UPD.open(),
+    awards: awardsScreen, season: seasonScreen, summon: summonScreen, learn: lessonsScreen, replays: replaysScreen, credits: creditsScreen, settings: settingsScreen, chest: openChest, upd: () => UPD.open(),
   }[a] || (() => {}))());
   if (UPD.url) showUpd();
 }
@@ -163,7 +165,7 @@ function offerResume(s) {
 function openChest() {
   if (!P().chests) { toast('Win games and level up to earn war chests.'); return; }
   const r = Profile.openChest(); Audio.chime(true); Audio.roar(false); vibrate(60);
-  openModal('<h2>War chest</h2><div class="chest">🎁</div><div class="unlock">+' + r.gold + ' gold</div>' + (r.theme ? '<div class="unlock">New arena: ' + esc(r.theme) + '!</div>' : '') + (r.hero ? '<div class="unlock">👑 LEGENDARY HERO: ' + esc(r.hero) + '!</div>' : '') + '<div class="btns"><button class="btn big" data-a="ok">Great</button></div>', () => { closeModal(); home(); });
+  openModal('<h2>War chest</h2><div class="chest">🎁</div><div class="unlock">+' + r.gold + ' gold</div>' + (r.theme ? '<div class="unlock">New arena: ' + esc(r.theme) + '!</div>' : '') + (r.hero ? '<div class="unlock">👑 LEGENDARY HERO: ' + esc(r.hero) + '!</div>' : '') + (r.shards ? '<div class="unlock">+' + esc(r.shards) + '</div>' : '') + '<div class="btns"><button class="btn big" data-a="ok">Great</button></div>', () => { closeModal(); home(); });
 }
 
 // ---------------------------------------------------------------- play setup
@@ -340,7 +342,7 @@ function endScreen(g, d) {
   const s = d.summary;
   let body = '<h2>' + title + '</h2><p>' + esc(why) + '</p>';
   if (s) {
-    body += s.lines.map(([n, gld]) => '<div class="loot"><span>' + esc(n) + '</span><b>+' + gld + ' 🪙</b></div>').join('');
+    body += s.lines.map(([n, gld]) => '<div class="loot"><span>' + esc(n) + '</span><b>' + (gld ? '+' + gld + ' 🪙' : '✓') + '</b></div>').join('');
     body += '<div class="loot"><span>Experience</span><b style="color:var(--blue)">+' + s.xp + ' XP</b></div>';
     s.levels.forEach((l) => { body += '<div class="unlock">Level ' + l + '! You earned a war chest 🎁</div>'; });
     s.unlocks.forEach((u) => { body += '<div class="unlock">New army unlocked: ' + esc(u) + '!</div>'; });
@@ -401,7 +403,8 @@ function shopScreen(tab) {
       const own = p.heroes.includes(h.id), on = p.hero[h.slot] === h.id, prog = own ? null : Profile.heroProgress(h);
       let req = heroRequirement(h);
       if (h.unlock.type === 'achievement') { const a = ACHIEVEMENTS.find((x) => x.id === h.unlock.id); req = '🏆 ' + (a ? a.name : h.unlock.id); }
-      return '<div class="card legend' + (on ? ' on' : '') + (own ? '' : ' locked') + '" style="--aura:' + h.aura + '"><div class="tier" style="color:' + h.aura + '">Legendary ' + (h.slot === 'k' ? 'King' : 'Queen') + '</div><h3>' + (own ? '👑 ' : '🔒 ') + esc(h.name) + '</h3><p>' + esc(h.title) + '</p>' +
+      const st = p.stars[h.id] || 0;
+      return '<div class="card legend' + (on ? ' on' : '') + (own ? '' : ' locked') + '" style="--aura:' + h.aura + '"><div class="tier" style="color:' + RARITY_COLORS[h.rarity] + '">' + h.rarity + ' ' + (h.slot === 'k' ? 'King' : 'Queen') + '</div><h3>' + (own ? '👑 ' : '🔒 ') + esc(h.name) + '</h3>' + (own ? '<div class="stars">' + '★'.repeat(st) + '<span>' + '☆'.repeat(MAX_STARS - st) + '</span></div>' : '') + '<p>' + esc(h.title) + '<br><span class="sk">' + esc(passiveText(h, st)) + '</span><br><span class="sk">⚡ ' + esc(h.power.name) + ' (Clash of Realms' + (h.slot === 'q' ? ', when leading as king: no' : '') + ')</span></p>' +
         (own ? '' : '<div class="lock">' + esc(req) + (prog ? ' (' + prog[0] + '/' + prog[1] + ')' : '') + '</div>') +
         '<div class="row"><button class="btn" data-a="hpreview" data-id="' + h.id + '">👁</button>' +
         (own ? '<button class="btn green" data-a="hequip" data-id="' + h.id + '">' + (on ? 'Remove' : 'Lead my army') + '</button>' : h.unlock.type === 'gold' ? '<button class="btn" data-a="hbuy" data-id="' + h.id + '"' + (p.gold < h.unlock.cost ? ' disabled' : '') + '>Buy</button>' : '<button class="btn" disabled>🔒</button>') + '</div></div>';
@@ -516,6 +519,27 @@ function lessonDone(g) {
 }
 
 // ---------------------------------------------------------------- achievements, replays, settings, credits
+function summonScreen() {
+  screen = 'summon';
+  const p = P(), sh = p.shards;
+  const row = (kind, label, icon, odds) => '<div class="item"><div style="font-size:30px">' + icon + '</div><div class="t"><b>' + label + ' summon</b><span>' + odds + '</span></div><button class="btn' + (sh[kind] >= 10 ? ' big' : '') + '" data-a="sum" data-k="' + kind + '" style="grid-column:auto;padding:9px 12px;font-size:14px"' + (sh[kind] < 10 ? ' disabled' : '') + '>' + sh[kind] + '/10</button></div>';
+  ui.innerHTML = '<section class="screen panel"><div class="head"><button class="iconbtn" data-a="back">←</button><h2>Summon altar</h2></div>' +
+    '<p style="color:var(--dim);font-size:12.5px;margin:0 0 10px">Spend 10 shards to call a hero to your banner. A hero you already have gains an awakening star (up to 5): ★1 brighter aura, ★2 grand entrance, ★3 stronger skill, ★4 their own finishing move, ★5 mythic glow. Shards come from wins, quests, chests, achievements, the campaign and the season pass.</p>' +
+    '<div class="list">' + row('rare', 'Rare', '💠', 'Rare 85% · Epic 14% · Legendary 1%') + row('epic', 'Epic', '🔮', 'Epic 80% · Legendary 20% · guaranteed Legendary within 30 (' + p.pity + '/30)') + row('legendary', 'Legendary', '🌟', 'Always a Legendary hero') + '</div>' +
+    '<div class="foot"><button class="btn" data-a="heroes">👑 My heroes (' + p.heroes.length + '/' + HEROES.length + ')</button></div></section>';
+  click(ui, (a, b) => {
+    if (a === 'back') return home();
+    if (a === 'heroes') return shopScreen('heroes');
+    if (a === 'sum') {
+      const r = Profile.summon(b.dataset.k); if (!r) return;
+      const h = r.hero, col = RARITY_COLORS[h.rarity];
+      Audio.chime(true); if (h.rarity === 'Legendary') { Audio.roar(true); Audio.applause(); arena.roar(1); vibrate([60, 40, 120]); } else Audio.roar(false);
+      openModal('<div class="orb" style="--c:' + col + '"></div><h2 style="color:' + col + '">' + h.rarity + '!</h2><div class="unlock" style="color:' + col + '">' + (h.slot === 'k' ? 'King ' : 'Queen ') + esc(h.name) + '</div><p>' + esc(h.title) + '</p>' +
+        (r.isNew ? '<p><b>New hero!</b></p>' : r.stars ? '<p><b>Awakened to ' + '★'.repeat(r.stars) + '</b></p>' : '<p>Fully awakened. +' + r.refund + ' ' + r.refundKind + ' shards back.</p>') +
+        '<p class="sk">' + esc(passiveText(h, p.stars[h.id] || 0)) + '</p><div class="btns"><button class="btn" data-a="view">See hero</button><button class="btn big" data-a="ok">Continue</button></div>', (x) => { closeModal(); if (x === 'view') previewHero(h.id, 'heroes'); else summonScreen(); });
+    }
+  });
+}
 function seasonScreen() {
   screen = 'season';
   const st = Profile.seasonState(), sh = seasonHeroes(st.id);
