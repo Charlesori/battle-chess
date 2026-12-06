@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Ladder: anyone signed in can read; each player writes only their own record.
+    match /players/{uid} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == uid;
+    }
+    // Weekly tournament standings, same rule.
+    match /tourneys/{week}/players/{uid} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == uid;
+    }
+    // Duel rooms: the host creates; the host and the guest update; a guest may join an open room.
+    match /rooms/{code} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.resource.data.host.uid == request.auth.uid;
+      allow update: if request.auth != null && (
+        resource.data.host.uid == request.auth.uid ||
+        (resource.data.guest != null && resource.data.guest.uid == request.auth.uid) ||
+        (resource.data.status == 'open' && request.resource.data.guest.uid == request.auth.uid));
+      allow delete: if request.auth != null && resource.data.host.uid == request.auth.uid;
+    }
+  }
+}

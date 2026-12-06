@@ -1,0 +1,68 @@
+// Arena themes: each one restyles the stadium, the land around it and the board. Unlocked as rewards.
+export const THEMES = [
+  {
+    id: 'meadow', name: 'Summer Meadow', price: 0, desc: 'Green hills, wildflowers and a bright summer sky.',
+    sky: ['#5fa8e8', '#cfe8f7'], fog: '#cfe3ee', fogNear: 60, fogFar: 230, sun: '#fff3d6', sunI: 2.4, hemi: ['#d8ecff', '#5a7a3a'], hemiI: 0.9,
+    ground: '#6fa646', ground2: '#5a9038', field: '#7dbb52', hills: '#5d8f3f', mountains: '#7d8ea3', snowcaps: true,
+    trees: ['tree', 'pine', 'birch'], foliage: ['#4f8f32', '#3f7a2a', '#6aa840'], flowers: ['#ffd84a', '#ff6f91', '#ffffff', '#a98bff'],
+    light: '#efe0c0', dark: '#7a5236', frame: '#4a3020', stone: '#b9b2a4', wood: '#8a5a32', banner: ['#c0392b', '#2c5fa8'],
+    particles: 'pollen', night: false,
+  },
+  {
+    id: 'autumn', name: 'Autumn Forest', price: 400, desc: 'Copper woods and falling leaves.',
+    sky: ['#e8a25f', '#f7dcb0'], fog: '#e9cfa8', fogNear: 50, fogFar: 200, sun: '#ffd9a0', sunI: 2.0, hemi: ['#ffe0b8', '#6a4a2a'], hemiI: 0.85,
+    ground: '#8a7a3a', ground2: '#7a6430', field: '#9a9a48', hills: '#7a5a2e', mountains: '#8a7a6a', snowcaps: false,
+    trees: ['tree', 'pine', 'birch'], foliage: ['#d2691e', '#b8461b', '#e8a33a', '#8a3a1a'], flowers: ['#e8a33a', '#c0392b'],
+    light: '#f0d9a8', dark: '#8c4a24', frame: '#5a2a14', stone: '#a89a88', wood: '#7a4a2a', banner: ['#d35400', '#6c3483'],
+    particles: 'leaves', night: false,
+  },
+  {
+    id: 'winter', name: 'Frost Peaks', price: 700, desc: 'A snowbound arena high in the mountains.',
+    sky: ['#8fb3d9', '#e6f0fa'], fog: '#e4edf6', fogNear: 40, fogFar: 180, sun: '#ffffff', sunI: 2.1, hemi: ['#eaf4ff', '#9aaabb'], hemiI: 1.0,
+    ground: '#e8eef4', ground2: '#d4dee8', field: '#f2f6fa', hills: '#dfe8f0', mountains: '#a8b8c8', snowcaps: true,
+    trees: ['pine'], foliage: ['#2f5a46', '#3a6a54'], flowers: ['#ffffff'],
+    light: '#eef3f8', dark: '#5a7088', frame: '#2a3a4a', stone: '#c8d0d8', wood: '#5a4a3a', banner: ['#2e86c1', '#ecf0f1'],
+    particles: 'snow', night: false,
+  },
+  {
+    id: 'desert', name: 'Desert Oasis', price: 900, desc: 'Golden dunes, palms and a blazing sun.',
+    sky: ['#f0b860', '#fbe6b8'], fog: '#f4dcae', fogNear: 60, fogFar: 240, sun: '#fff0c8', sunI: 2.8, hemi: ['#fff0d0', '#a07a40'], hemiI: 0.9,
+    ground: '#e0c07a', ground2: '#d4ae66', field: '#d8b870', hills: '#d6a860', mountains: '#c08a5a', snowcaps: false,
+    trees: ['palm'], foliage: ['#5a8a32', '#6a9a3a'], flowers: ['#e74c3c', '#f1c40f'],
+    light: '#f4e2b8', dark: '#a8763c', frame: '#6a4420', stone: '#d8c098', wood: '#a0703a', banner: ['#e67e22', '#1abc9c'],
+    particles: 'dust', night: false,
+  },
+  {
+    id: 'blossom', name: 'Blossom Valley', price: 1200, desc: 'Pink blossoms drifting over a quiet valley.',
+    sky: ['#f2a7c3', '#fde4ee'], fog: '#f8dbe6', fogNear: 55, fogFar: 210, sun: '#fff0f4', sunI: 2.2, hemi: ['#ffe6ef', '#6a8a4a'], hemiI: 0.95,
+    ground: '#8ab85a', ground2: '#7aa84a', field: '#9ccc66', hills: '#7aa04a', mountains: '#9a8aaa', snowcaps: true,
+    trees: ['tree', 'birch'], foliage: ['#f7a8c8', '#f48fb1', '#fbc4d8'], flowers: ['#ffffff', '#f48fb1'],
+    light: '#fbe9ef', dark: '#a0607a', frame: '#5a2a3a', stone: '#e0d0d4', wood: '#8a5a4a', banner: ['#e91e63', '#ffffff'],
+    particles: 'petals', night: false,
+  },
+  {
+    id: 'moonlit', name: 'Moonlit Glade', price: 1600, desc: 'A silver moon, glowing mushrooms and fireflies.',
+    sky: ['#0b1030', '#2a3468'], fog: '#1a2048', fogNear: 30, fogFar: 160, sun: '#aab8ff', sunI: 0.9, hemi: ['#5060b0', '#101828'], hemiI: 0.7,
+    ground: '#1e3a2e', ground2: '#18302a', field: '#24483a', hills: '#16302a', mountains: '#1a2240', snowcaps: false,
+    trees: ['pine', 'tree'], foliage: ['#1a4a3a', '#204a50', '#2a3a5a'], flowers: ['#7fffd4', '#b388ff'],
+    light: '#c8d0e8', dark: '#3a4468', frame: '#141a30', stone: '#5a6078', wood: '#3a3048', banner: ['#7e57c2', '#26c6da'],
+    particles: 'fireflies', night: true,
+  },
+  {
+    id: 'volcano', name: 'Ember Crater', price: 2200, desc: 'Black rock, rivers of lava and a red sky.',
+    sky: ['#3a0a0a', '#a8341a'], fog: '#4a1a12', fogNear: 35, fogFar: 170, sun: '#ff9a5a', sunI: 1.6, hemi: ['#ff7a4a', '#200808'], hemiI: 0.8,
+    ground: '#2a2220', ground2: '#3a2a24', field: '#3a302a', hills: '#2a1a16', mountains: '#1a1210', snowcaps: false,
+    trees: ['dead'], foliage: ['#3a2a20'], flowers: ['#ff5722'],
+    light: '#8a7a70', dark: '#2a1a18', frame: '#140a08', stone: '#4a3a34', wood: '#2a1a14', banner: ['#ff3d00', '#212121'],
+    particles: 'embers', night: true, lava: true,
+  },
+  {
+    id: 'crystal', name: 'Crystal Sanctum', price: 3000, desc: 'A hidden arena of glowing crystal under violet skies.',
+    sky: ['#3a1a6a', '#b08ae8'], fog: '#6a4aa0', fogNear: 40, fogFar: 180, sun: '#e0d0ff', sunI: 1.6, hemi: ['#c8a8ff', '#2a1a4a'], hemiI: 0.9,
+    ground: '#4a3a7a', ground2: '#3a2a6a', field: '#5a4a8a', hills: '#3a2a5a', mountains: '#2a1a4a', snowcaps: false,
+    trees: ['crystal'], foliage: ['#9ad8ff', '#d0a8ff', '#7affea'], flowers: ['#e0f7ff'],
+    light: '#e8e0ff', dark: '#5a3a9a', frame: '#2a1a4a', stone: '#8a7ab8', wood: '#4a3a6a', banner: ['#00e5ff', '#d500f9'],
+    particles: 'sparkles', night: true,
+  },
+];
+export const themeById = (id) => THEMES.find((t) => t.id === id) || THEMES[0];

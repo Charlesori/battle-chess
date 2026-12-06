@@ -1,0 +1,188 @@
+BATTLE CHESS - CREDITS
+
+Created by Charlesori, built with Claude.
+All chess artwork for the Classic set is original.
+
+3D MODELS
+
+Characters by Kay Lousberg (KayKit Character Pack: Adventurers and Skeletons), CC0 1.0, https://kaylousberg.com
+
+Models by Quaternius (https://quaternius.com), shared on Poly Pizza. CC0 1.0 unless marked CC-BY 3.0 (attribution: Quaternius).
+  zombie  https://poly.pizza/m/VlXjG0N8Eg
+  zombie_2  (CC-BY 3.0, Quaternius)  https://poly.pizza/m/22K0aSZkHV
+  big_arm  (CC-BY 3.0, Quaternius)  https://poly.pizza/m/KaVJET0WHx
+  zombie_half  (CC-BY 3.0, Quaternius)  https://poly.pizza/m/Htcsn9OrXJ
+  rabbit  https://poly.pizza/m/mKev485XTR
+  panda  https://poly.pizza/m/q1uJ28Hs8T
+  cat  https://poly.pizza/m/qKICY6xla2
+  dog  https://poly.pizza/m/2kUk0QqpCg
+  raccoon  https://poly.pizza/m/xMmx6VQP3r
+  sheep  https://poly.pizza/m/rgJXF570ZK
+  horse  https://poly.pizza/m/D3hAeqeDBE
+  wolf  https://poly.pizza/m/XU7oNeKShV
+  pig  https://poly.pizza/m/u35l6uP5vj
+  chicken  https://poly.pizza/m/Z3RCoCYss4
+  skeleton_2  https://poly.pizza/m/yq5ATpujSt
+  anne  https://poly.pizza/m/tZYaOQ4l94
+  henry  https://poly.pizza/m/yEdSk8tRKc
+  mako  https://poly.pizza/m/2urczqZ9Xf
+  sharky  https://poly.pizza/m/iPV5YmAoIv
+  skeleton_3  https://poly.pizza/m/1XZD9GK6Kj
+  pirate_captain  https://poly.pizza/m/sN18LyyHAU
+  skeleton_4  https://poly.pizza/m/DM4QScSmbS
+  demon  https://poly.pizza/m/IkB63XOPvr
+  goblin  https://poly.pizza/m/OdCOFSmEhl
+  giant  https://poly.pizza/m/BldaiPtyJa
+  yeti  https://poly.pizza/m/xtMYEVzyw0
+  zombie_3  https://poly.pizza/m/JoBvxIUpZP
+  hedgehog  https://poly.pizza/m/Uu0PXwt2nU
+  astronaut  https://poly.pizza/m/OgeSH89Nmx
+  astronaut_2  https://poly.pizza/m/0D54W8yfrA
+  astronaut_3  https://poly.pizza/m/zbtPq4dOJL
+  enemy_large  https://poly.pizza/m/UgBmRVnQ9h
+  mech  https://poly.pizza/m/o3Ps8z8ByP
+  mech_2  https://poly.pizza/m/tLs9mFVCSU
+  mech_3  https://poly.pizza/m/4UvIHxnoSR
+  mech_4  https://poly.pizza/m/D5wW2jDO42
+  enemy_small  https://poly.pizza/m/4LjT020LQh
+  enemy_flying  https://poly.pizza/m/kzpT6fNmM5
+  character_enemy  https://poly.pizza/m/mdGe4IN31v
+  character_hazmat  https://poly.pizza/m/z3TSQYx1Kn
+  character_soldier  https://poly.pizza/m/PpLF4rt4ah
+  bunny  https://poly.pizza/m/irZjWFARyl
+  frog  https://poly.pizza/m/37wofOCOzG
+  blue_demon  https://poly.pizza/m/S7jYW6Amye
+  dino  https://poly.pizza/m/wuerCFCWNR
+  monkroose  https://poly.pizza/m/j4rVPvxyLg
+  ninja  https://poly.pizza/m/xGYmeDpfTu
+  mushroom_king  https://poly.pizza/m/grnFTziU8u
+  yeti_2  https://poly.pizza/m/ceRHrn8HHE
+  orc  https://poly.pizza/m/5vO2YJsPEf
+  demon_2  https://poly.pizza/m/LnfIziKv4o
+  alien  https://poly.pizza/m/RRliSQBP7r
+  cactoro  https://poly.pizza/m/IGn9lhdama
+  glub_evolved  https://poly.pizza/m/Z9lddNpM1M
+  goleling  https://poly.pizza/m/71gomWolax
+  wizard_2  https://poly.pizza/m/o87Upt5uHX
+  goleling_evolved  https://poly.pizza/m/iHEuXiH6Aj
+  yeti_3  https://poly.pizza/m/S1E7idPFhe
+  ghost_skull  https://poly.pizza/m/TX8r9WBXpe
+  ghost  https://poly.pizza/m/Iip30bDHmu
+  demon_3  https://poly.pizza/m/Mo2ky6vkf8
+  hywirl  https://poly.pizza/m/zjr7CmWGER
+  dragon_evolved  https://poly.pizza/m/LlwD0QNUPj
+  tribal  https://poly.pizza/m/t91lDHaqRW
+  squidle  https://poly.pizza/m/54QyRcsogk
+  pink_slime  https://poly.pizza/m/AyP8sQmDLh
+  glub  https://poly.pizza/m/x59pqJscry
+  pigeon  https://poly.pizza/m/9NGlBTpDEr
+  alien_2  https://poly.pizza/m/sUTLXji0aL
+  alpaking_evolved  https://poly.pizza/m/UdJudob66v
+  alpaking  https://poly.pizza/m/AQ8zbFoDln
+  armabee_evolved  https://poly.pizza/m/GcttdvsqsQ
+  armabee  https://poly.pizza/m/42djT5zJnx
+  birb  https://poly.pizza/m/gZ2ExU9OAB
+  cactoro_2  https://poly.pizza/m/66CYX5UhRK
+  cat_2  https://poly.pizza/m/2f54vbV0In
+  chicken_2  https://poly.pizza/m/ineV9pU5VL
+  dragon  https://poly.pizza/m/3rUm1cN3yp
+  green_blob  https://poly.pizza/m/y4kJh8EeYS
+  green_spiky_blob  https://poly.pizza/m/IoWG5F9WUc
+  mushnub_evolved  https://poly.pizza/m/0SZyA6MV51
+  mushnub  https://poly.pizza/m/LWKmS30Xxl
+  ninja_2  https://poly.pizza/m/mCNoqcqpvC
+  orc_enemy  https://poly.pizza/m/Q3z8ZX4kUy
+  robot_enemy  https://poly.pizza/m/1gNo5ezvmr
+  robot_enemy_large  https://poly.pizza/m/mPDR0L5uKx
+  dragon_2  https://poly.pizza/m/VBvzjFIYws
+  skeleton_5  https://poly.pizza/m/wODZYCgX5Z
+  bat  https://poly.pizza/m/hNO9XvjlKa
+  slime  https://poly.pizza/m/LyjSUKHKnh
+  shark_2  https://poly.pizza/m/sZR8AMLMz5
+  animated_wizard  (CC-BY 3.0, Quaternius)  https://poly.pizza/m/kttbFvCl2C
+  sci_fi_character  (CC-BY 3.0, Quaternius)  https://poly.pizza/m/4pUXv5V8kq
+  witch  (CC-BY 3.0, Quaternius)  https://poly.pizza/m/QBEOV9ZUT8
+  soldier  (CC-BY 3.0, Quaternius)  https://poly.pizza/m/oAArCNHjFB
+  adventurer  https://poly.pizza/m/ZwF0K7WBmu
+  hooded_adventurer  https://poly.pizza/m/y9KWOVG21R
+  animated_woman  https://poly.pizza/m/nIItLV9nxS
+  animated_woman_2  https://poly.pizza/m/qJ2gsTUBHL
+  astronaut_4  https://poly.pizza/m/3hC2i0CTuO
+  adventurer_2  https://poly.pizza/m/5EGWBMpuXq
+  king_2  https://poly.pizza/m/I1gTjmuK2m
+  skull_enemy  https://poly.pizza/m/EHHwZ17lWD
+  slime_enemy  https://poly.pizza/m/eSLKTsbl7F
+  crab_enemy  https://poly.pizza/m/Gs3yfsV5lB
+  bee_enemy  https://poly.pizza/m/6HsU6GQt3a
+  animated_platformer_character  https://poly.pizza/m/kKtL4zvS3n
+  character_animated  https://poly.pizza/m/DgOCW9ZCRJ
+  horse_2  https://poly.pizza/m/qvTrSG9pZF
+  white_horse  https://poly.pizza/m/bEdE4rmZy9
+  stag  https://poly.pizza/m/tQdzbZ1Cmw
+  husky  https://poly.pizza/m/wcWiuEqwzq
+  wolf_2  https://poly.pizza/m/P1gU3Qkr9r
+  alpaca  https://poly.pizza/m/bCVFD48i2l
+  donkey  https://poly.pizza/m/qmX6nhnvp7
+  bull  https://poly.pizza/m/a8PIIYwF7r
+  deer  https://poly.pizza/m/T6Cs7tmMHJ
+  fox  https://poly.pizza/m/Bc97C66HKi
+  alien_3  https://poly.pizza/m/HYUUkdugoP
+  woman_in_dress  https://poly.pizza/m/zMyPlQXBzq
+  man_in_suit  https://poly.pizza/m/mQnGoME1ez
+  spider  https://poly.pizza/m/yRYJiAJyiM
+  rat  https://poly.pizza/m/iltq5bVNaV
+  frog_2  https://poly.pizza/m/9Z2V8fpazF
+  wasp  https://poly.pizza/m/3aQgc75sUR
+  snake  https://poly.pizza/m/x9x0viZs8V
+  apatosaurus  https://poly.pizza/m/fvo0x8Zk3z
+  triceratops  https://poly.pizza/m/IGvrUqGrRM
+  velociraptor  https://poly.pizza/m/cnlGH2UcDd
+  stegosaurus  https://poly.pizza/m/eFcNbOlpvl
+  t_rex  https://poly.pizza/m/UYtneO5FpF
+  parasaurolophus  https://poly.pizza/m/KeeQrrouRK
+  animated_robot  https://poly.pizza/m/QCm7qe9uNJ
+  horse_3  https://poly.pizza/m/F8HAAcLeBL
+  animated_woman_3  https://poly.pizza/m/9kF7eTDbhO
+  animated_zombie  (CC-BY 3.0, Quaternius)  https://poly.pizza/m/jkrEvQZb8J
+  animated_human  https://poly.pizza/m/c3Ibh9I3udk
+
+MUSIC AND SOUND (OpenGameArt.org)
+
+
+Music
+  music_exploration.mp3 by RandomMind (CC0)  https://opengameart.org/content/medieval-exploration
+  music_battle.mp3 by RandomMind (CC0)  https://opengameart.org/content/medieval-battle
+  music_lament.mp3 by RandomMind (CC0)  https://opengameart.org/content/fantasy-lament-for-a-warriors-soul
+  music_victory.mp3 by RandomMind (CC0)  https://opengameart.org/content/medieval-rejoicing
+  music_defeat.mp3 by RandomMind (CC0)  https://opengameart.org/content/medieval-defeat-theme
+  music_market.mp3 by RandomMind (CC0)  https://opengameart.org/content/medieval-market-day
+  music_orcs.mp3 by Bobjt (CC0)  https://opengameart.org/content/orcs-victorious
+  music_war.ogg by SpringSpring (CC0)  https://opengameart.org/content/war-theme
+  music_grasslands.mp3 by DST (CC0)  https://opengameart.org/content/grasslands-theme
+  music_battle2.ogg by PeterEastman (CC-BY-3.0)  https://opengameart.org/content/battle-music-0
+
+Crowd and nature
+  crowd_shouting.ogg by StarNinjas (CC0)  https://opengameart.org/content/crowd-shoutingspeaking-ambience
+  crowd_applause.wav by eXpl0it3r (CC0)  https://opengameart.org/content/applause-in-a-large-hall-or-church
+  crowd_cheers.ogg by Nocturnal_Vanguard (CC0)  https://opengameart.org/content/cheers-0
+  crowd_pack.zip by GregorQuendel (CC-BY-4.0)  https://opengameart.org/content/free-crowd-cheering-sounds
+  birds.ogg by isaiah658 (CC0)  https://opengameart.org/content/ambient-bird-sounds
+  wind.wav by Thimras (CC0)  https://opengameart.org/content/park-ambiences
+
+Battle
+  sword_pack.zip by StarNinjas (CC0)  https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
+  sword_clash_pack.zip by StarNinjas (CC0)  https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
+  rpg_pack.zip by artisticdude (CC0)  https://opengameart.org/content/rpg-sound-pack
+  yelling_pack.zip by HaelDB (CC0)  https://opengameart.org/content/male-gruntyelling-sounds
+  hit_dying_pack.zip by TinyWorlds (CC0)  https://opengameart.org/content/5-hit-sounds-dying
+  death_grunts.wav by thebardofblasphemy (CC0)  https://opengameart.org/content/grunts-male-death-and-pain
+  orc_voice_pack.zip by TimRockk (CC0)  https://opengameart.org/content/orc-voice
+  creature_pack.zip by rubberduck (CC0)  https://opengameart.org/content/80-cc0-creature-sfx
+  melee_pack.zip by remaxim (CC0)  https://opengameart.org/content/3-melee-sounds
+  monster_voice_pack.zip by ArcadeParty (CC0)  https://opengameart.org/content/zombie-skeleton-monster-voice-effects
+  weapons_pack.zip by Vehicle (CC0)  https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library
+  monster_pack.zip by Ogrebane (CC0)  https://opengameart.org/content/monster-sound-effects-pack
+
+LIBRARIES
+
+  three.js (MIT), Capacitor (MIT), Firebase JS SDK (Apache 2.0), meshoptimizer (MIT)

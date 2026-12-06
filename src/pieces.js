@@ -18,5 +18,13 @@
     const white = piece < 'a', t = piece.toLowerCase();
     return '<svg viewBox="0 0 100 100" class="pc ' + (white ? 'w' : 'b') + '">' + '<g class="body">' + BODY[t] + BASE + '</g></svg>';
   }
-  window.PIECES = { svg, DEFS };
+  // Self-contained SVG (own gradient and colours) for use as an image.
+  function svgStandalone(piece) {
+    const white = piece < 'a', t = piece.toLowerCase();
+    const fill = white ? 'url(#g)' : 'url(#g)', stroke = white ? '#3a2a1a' : '#d9b56a';
+    const grad = white ? '<stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#d9c7a3"/>' : '<stop offset="0" stop-color="#4a4656"/><stop offset="1" stop-color="#16141c"/>';
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' + grad + '</linearGradient></defs>' +
+      '<g fill="' + fill + '" stroke="' + stroke + '" stroke-width="3" stroke-linejoin="round">' + BODY[t].replace(/class="d"/g, 'fill="none"').replace(/class="e"/g, 'fill="' + stroke + '" stroke="none"') + BASE + '</g></svg>';
+  }
+  window.PIECES = { svg, svgStandalone, DEFS };
 })();

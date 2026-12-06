@@ -1,7 +1,30 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Battle Chess</title></head>
-<body style="background:#14110f;color:#f3e9d2;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">
-<div style="text-align:center"><h1>Battle Chess</h1><p>The arena is being built. Check back for the next beta.</p></div>
-<script src="version.js"></script>
-</body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1a1410">
+  <title>Battle Chess</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    { "imports": { "three": "./lib/three.module.js", "three/addons/": "./lib/addons/" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="loading"><div class="crest">♞</div><div class="ttl">BATTLE CHESS</div><div class="bar"><i id="loadBar"></i></div><div id="loadTxt">Raising the stadium…</div></div>
+  <div id="ui"></div>
+  <div id="hud" class="hide"></div>
+  <div id="modal" class="hide"></div>
+  <div id="toast"></div>
+  <script src="version.js"></script>
+  <script src="config.js"></script>
+  <script src="pieces.js"></script>
+  <script src="chess.js"></script>
+  <script src="ai.js"></script>
+  <script src="lib/firebase-app-compat.js"></script>
+  <script src="lib/firebase-auth-compat.js"></script>
+  <script src="lib/firebase-firestore-compat.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
