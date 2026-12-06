@@ -8,6 +8,7 @@ import { Game } from './game.js';
 import { LESSONS } from './lessons.js';
 import { dailyPuzzle, puzzleAt, loadPuzzles } from './puzzles.js';
 import { Online, tierOf, weekId } from './online.js';
+import { Cloud } from './cloud.js';
 import { preloadRace } from './pieces3d.js';
 import { skipBattle, BattleState } from './battle.js';
 import { HEROES, heroById, heroRequirement, RARITY_COLORS, passiveText, MAX_STARS } from './heroes.js';
@@ -79,8 +80,9 @@ async function boot() {
   document.addEventListener('pointerdown', () => { if (screen !== 'game') Audio.menuMusic(); Audio.startAmbience(); }, { once: true });
   setTimeout(checkUpdate, 2500);
   setTimeout(listenInvites, 4000);
+  setTimeout(async () => { if (await Cloud.start()) { window.__heroStars = P().stars; toast('Progress restored from your Google account'); if (screen === 'home') home(); } }, 3000);
   Profile.on(() => { if (screen === 'home') renderTop(); });
-  window.__bc = { get game() { return game; }, arena, Profile, Online };
+  window.__bc = { get game() { return game; }, arena, Profile, Online, Cloud };
 }
 function setLoad(p, t) { const b = $('#loadBar'); if (b) b.style.width = p + '%'; if (t && $('#loadTxt')) $('#loadTxt').textContent = t; }
 
@@ -590,7 +592,11 @@ async function replayAuto() { while (gameUI.auto && game && game.o.mode === 'rep
 function settingsScreen(fromGame) {
   const p = P(), s = p.settings;
   const seg = (k, items) => '<div class="seg">' + items.map(([v, n]) => '<button data-a="set" data-k="' + k + '" data-v="' + v + '" class="' + (String(s[k]) === String(v) ? 'on' : '') + '">' + n + '</button>').join('') + '</div>';
+  const acc = Cloud.account();
   const html = '<h2>Settings</h2>' +
+    '<div class="opt"><label>Google account and cloud save</label>' + (acc
+      ? '<div class="acct"><b>' + esc(acc.name) + '</b><span>' + esc(acc.email) + '</span><small>Your progress is saved online. Sign in with this account on another phone to carry on there.</small></div><div class="seg"><button data-a="gsave">Save now</button><button data-a="gout">Sign out</button></div>'
+      : '<div class="acct"><small>Sign in to keep your armies, heroes and gold safe and to play on more than one phone. Your ladder rating, friends and clan come with you.</small></div><div class="seg"><button data-a="gin" class="on">Sign in with Google</button></div>') + '</div>' +
     '<div class="opt"><label>Your name</label><input type="text" id="nm" maxlength="16" value="' + esc(p.name) + '"></div>' +
     '<div class="opt"><label>Music</label><input type="range" min="0" max="1" step="0.05" value="' + s.music + '" data-k="music"></div>' +
     '<div class="opt"><label>Battle sounds</label><input type="range" min="0" max="1" step="0.05" value="' + s.sfx + '" data-k="sfx"></div>' +
@@ -606,6 +612,9 @@ function settingsScreen(fromGame) {
     '<div class="btns"><button class="btn" data-a="credits">Credits</button><button class="btn big" data-a="done">Done</button></div>';
   openModal(html, (a, b) => {
     if (a === 'set') { s[b.dataset.k] = b.dataset.v === 'true' ? true : b.dataset.v === 'false' ? false : b.dataset.v; Audio.settings.commentator = s.commentator; Profile.save(); if ((b.dataset.k === 'time' || b.dataset.k === 'weather') && !game) applyTheme(p.theme); if (b.dataset.k === 'icons' && game) game.refreshIcons(); if (b.dataset.k === 'icons' && showGame) showGame.refreshIcons(); return settingsScreen(fromGame); }
+    if (a === 'gin') { b.textContent = 'Signing in…'; Cloud.signIn().then((r) => { if (r.ok) { window.__heroStars = P().stars; if (!P().name || P().name === 'Challenger') { const a2 = Cloud.account(); if (a2) { P().name = a2.name.split(' ')[0].slice(0, 16); Profile.save(); } } toast(r.restored ? 'Signed in. Your saved progress is back.' : 'Signed in. Your progress is now saved online.', 3500); } else toast(r.msg, 4000); settingsScreen(fromGame); }); return; }
+    if (a === 'gsave') { Cloud.push().then(() => toast('Saved to the cloud')); return; }
+    if (a === 'gout') { Cloud.signOut().then(() => { toast('Signed out. Your progress stays on this phone.'); settingsScreen(fromGame); }); return; }
     if (a === 'credits') { closeModal(); return creditsScreen(); }
     if (a === 'done') { const n = $('#nm').value.trim(); if (n) p.name = n.slice(0, 16); Profile.save(); closeModal(); if (!fromGame) home(); }
   });

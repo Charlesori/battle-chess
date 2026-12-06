@@ -1,0 +1,27 @@
+{
+  "project_info": {
+    "project_number": "194863770158",
+    "project_id": "battle-chess-e46fb",
+    "storage_bucket": "battle-chess-e46fb.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:194863770158:android:8b1390f33306bb9366cdbf",
+        "android_client_info": { "package_name": "com.charlesori.battlechess" }
+      },
+      "oauth_client": [
+        { "client_id": "194863770158-ae66oe2icn6013a7n32udo7vnm0mr0lq.apps.googleusercontent.com", "client_type": 3 }
+      ],
+      "api_key": [ { "current_key": "AIzaSyCaTbSglrD53QrA5sM-fHCoxMnMjcD47mM" } ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            { "client_id": "194863770158-ae66oe2icn6013a7n32udo7vnm0mr0lq.apps.googleusercontent.com", "client_type": 3 }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

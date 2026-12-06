@@ -73,7 +73,8 @@ export const Profile = {
     if (!['top', 'always', 'off'].includes(this.p.settings.icons)) this.p.settings.icons = 'top';
     return this.p;
   },
-  save() { localStorage.setItem(KEY, JSON.stringify(this.p)); this.listeners.forEach((f) => f(this.p)); if (this.onSave) this.onSave(this.p); },
+  save() { this.p.savedAt = Date.now(); localStorage.setItem(KEY, JSON.stringify(this.p)); this.listeners.forEach((f) => f(this.p)); if (this.onSave) this.onSave(this.p); },
+  replace(data) { localStorage.setItem(KEY, JSON.stringify(data)); this.load(); this.listeners.forEach((f) => f(this.p)); },
   on(f) { this.listeners.add(f); },
 
   // ---- daily login and quests

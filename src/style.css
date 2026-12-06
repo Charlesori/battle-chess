@@ -146,3 +146,5 @@ table.lb tr.me td { color: var(--gold); font-weight: 700; }
 .sk { color: #cfe3ff; font-size: 11px; }
 .orb { width: 110px; height: 110px; margin: 4px auto 10px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff, var(--c) 45%, transparent 72%); box-shadow: 0 0 40px var(--c), 0 0 90px var(--c); animation: orb 1.2s ease-out; }
 @keyframes orb { from { transform: scale(.2) rotate(-90deg); opacity: 0; } 60% { transform: scale(1.25); } }
+.acct{display:flex;flex-direction:column;gap:2px;margin:4px 0 8px}
+.acct b{font-size:15px}.acct span{opacity:.75;font-size:13px}.acct small{opacity:.7;font-size:12px;line-height:1.35}
