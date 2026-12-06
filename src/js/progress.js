@@ -1,6 +1,7 @@
 // The player's profile and the reward economy: gold, XP levels, war chests, daily quests, achievements and the campaign.
 import { RACES, raceById } from './races.js';
 import { THEMES } from './themes.js';
+import { FINISHERS, FINISHER_WINS, FINISHER_COST, finisherOf } from './finishers.js';
 
 const KEY = 'bc-profile-v1';
 const today = () => new Date().toISOString().slice(0, 10);
@@ -57,8 +58,8 @@ function fresh() {
   return {
     name: 'Challenger', gold: 150, xp: 0, level: 1, races: ['classic'], themes: ['meadow'], race: 'classic', theme: 'meadow',
     stats: { games: 0, wins: 0, losses: 0, draws: 0, captures: 0, promotions: 0, mates: 0, puzzles: 0, onlineWins: 0, onlineGames: 0, blitzWins: 0, blitzGames: 0, queens: 0, beatLevel: 0 },
-    achievements: [], campaign: 0, quests: null, lastLogin: null, streak: 0, rating: 1200, chests: 0, history: [], puzzleDone: [], tutorial: false,
-    settings: { music: 0.55, sfx: 0.9, crowd: 0.6, battles: 'full', icons: 'top', quality: 'high', camera: '3d', coach: true },
+    achievements: [], campaign: 0, quests: null, lastLogin: null, streak: 0, rating: 1200, chests: 0, history: [], puzzleDone: [], tutorial: false, finishers: [], raceWins: {},
+    settings: { music: 0.55, sfx: 0.9, crowd: 0.6, battles: 'full', icons: 'top', quality: 'high', camera: '3d', coach: true, time: 'real', weather: 'random', commentator: true, gore: true, vibrate: true },
   };
 }
 
@@ -66,7 +67,7 @@ export const Profile = {
   p: null, listeners: new Set(),
   load() {
     try { this.p = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { this.p = fresh(); }
-    this.p.stats = Object.assign(fresh().stats, this.p.stats); this.p.settings = Object.assign(fresh().settings, this.p.settings);
+    this.p.stats = Object.assign(fresh().stats, this.p.stats); this.p.finishers = this.p.finishers || []; this.p.raceWins = this.p.raceWins || {}; this.p.settings = Object.assign(fresh().settings, this.p.settings);
     if (!['top', 'always', 'off'].includes(this.p.settings.icons)) this.p.settings.icons = 'top';
     return this.p;
   },
@@ -114,6 +115,7 @@ export const Profile = {
   raceCost(r) { return r.unlock.cost || 0; },
   buyRace(id) { const r = raceById(id), p = this.p; if (p.races.includes(id) || !this.canBuyRace(r) || p.gold < r.unlock.cost) return false; p.gold -= r.unlock.cost; p.races.push(id); this.save(); return true; },
   buyTheme(id) { const t = THEMES.find((x) => x.id === id), p = this.p; if (!t || p.themes.includes(id) || p.gold < t.price) return false; p.gold -= t.price; p.themes.push(id); this.save(); return true; },
+  buyFinisher(id) { const p = this.p; if (p.finishers.includes(id) || !p.races.includes(id) || p.gold < FINISHER_COST) return false; p.gold -= FINISHER_COST; p.finishers.push(id); this.save(); return true; },
   grantRace(id) { if (!this.p.races.includes(id)) { this.p.races.push(id); return true; } return false; },
 
   // ---- end of game: returns a summary of everything earned
@@ -142,6 +144,11 @@ export const Profile = {
       p.campaign = g.campaign; const ch = CAMPAIGN[g.campaign - 1];
       if (this.grantRace(ch.race)) out.unlocks.push(raceById(ch.race).name);
       out.gold += 100; out.lines.push(['Chapter complete', 100]);
+    }
+    // Finishing moves: win 10 battles with an army to unlock its signature finish.
+    if (g.result === 'win' && g.myRace && g.mode !== 'local') {
+      p.raceWins[g.myRace] = (p.raceWins[g.myRace] || 0) + 1;
+      if (p.raceWins[g.myRace] >= FINISHER_WINS && !p.finishers.includes(g.myRace)) { p.finishers.push(g.myRace); out.unlocks.push('Finishing move: ' + finisherOf(g.myRace).name); }
     }
     // Daily quests.
     for (const q of (p.quests && p.quests.list) || []) if (!q.done && this.questProgress(q) >= q.goal) { q.done = true; out.gold += q.gold; out.lines.push(['Quest: ' + q.text, q.gold]); }

@@ -8,9 +8,18 @@ import { raceById } from './races.js';
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
+// Some packs ship every weapon variant on one character: keep one loadout.
+const HIDE = {
+  kk_knight: /^(1H_Sword_Offhand|Badge_Shield|Rectangle_Shield|Spike_Shield|2H_Sword)$/,
+  kk_barbarian: /^(1H_Axe_Offhand|2H_Axe|Mug)$/,
+  kk_mage: /^(Spellbook|Spellbook_open|1H_Wand)$/,
+  kk_rogue: /^(1H_Crossbow|2H_Crossbow)$/, kk_rogue_hooded: /^(1H_Crossbow|2H_Crossbow)$/,
+  character_enemy: /^(Shotgun|Knife_1|Knife_2)$/, character_hazmat: /^(Shotgun|Knife_1|Knife_2)$/, character_soldier: /^(Shotgun|Knife_1|Knife_2)$/,
+};
+export const GEAR = /sword|axe|shield|staff|wand|bow|dagger|hammer|mace|spear|weapon|knife|club|blade|pistol|cutlass|helmet|hat$/i;
 export function loadModel(name) {
   if (!cache.has(name)) cache.set(name, new Promise((res, rej) => loader.load('models/' + name + '.glb', (g) => {
-    g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; } });
+    g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; } if (HIDE[name] && HIDE[name].test(o.name)) o.visible = false; });
     // Measure the model once in its rest pose.
     g.scene.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(g.scene, true);
@@ -121,6 +130,7 @@ export class Piece3D {
       if (o.material.length === 1) o.material = o.material[0];
     });
     this.model = m; this.body.add(m); this.height = spec.h + (spec.fly || 0);
+    this.gear = []; m.traverse((o) => { if (o.isMesh && o.visible && GEAR.test(o.name)) this.gear.push(o); });
     this.fly = spec.fly || 0;
     this.mixer = new THREE.AnimationMixer(m);
     this.clips = g.animations;

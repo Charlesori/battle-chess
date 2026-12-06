@@ -7,6 +7,34 @@ function noise2(x, z) { return Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) * Mat
 
 export function sqToXZ(s) { return { x: (s & 7) - 3.5, z: (s >> 3) - 3.5 }; }
 
+// Applies the time of day and the weather to a theme, returning a new theme object.
+const C = (c) => new THREE.Color(c);
+const mixC = (a, b, k) => '#' + C(a).lerp(C(b), k).getHexString();
+export function withEnv(base, env) {
+  const t = Object.assign({}, base);
+  if (base.night) return weather(t, env.weather); // themes that are always night (moonlit) keep their look
+  if (env.time === 'night') {
+    Object.assign(t, { night: true, sky: [mixC(base.sky[0], '#0a1430', 0.88), mixC(base.sky[1], '#1c2848', 0.85)], fog: mixC(base.fog, '#141c30', 0.85),
+      sun: '#9fb4ff', sunI: 0.55, hemi: [mixC(base.hemi[0], '#3a4a80', 0.8), mixC(base.hemi[1], '#101820', 0.8)], hemiI: 0.45,
+      particles: ['pollen', 'dust'].includes(base.particles) ? 'fireflies' : base.particles });
+  } else if (env.time === 'dusk' || env.time === 'dawn') {
+    const glow = env.time === 'dusk' ? '#ff8a4a' : '#ffb08a', top = env.time === 'dusk' ? '#5a4a8a' : '#7a9ad0';
+    Object.assign(t, { sky: [mixC(base.sky[0], top, 0.7), mixC(base.sky[1], glow, 0.65)], fog: mixC(base.fog, glow, 0.45), sun: glow, sunI: base.sunI * 0.65,
+      hemi: [mixC(base.hemi[0], glow, 0.4), base.hemi[1]], hemiI: base.hemiI * 0.75, lowSun: true });
+  }
+  return weather(t, env.weather);
+}
+function weather(t, w) {
+  if (w === 'cloudy' || w === 'rain' || w === 'storm' || w === 'fog') {
+    const k = w === 'cloudy' ? 0.45 : w === 'fog' ? 0.55 : w === 'rain' ? 0.65 : 0.8, grey = t.night ? '#202630' : '#8a929c';
+    t.sky = [mixC(t.sky[0], grey, k), mixC(t.sky[1], grey, k)]; t.fog = mixC(t.fog, grey, k);
+    t.sunI = t.sunI * (1 - k * 0.6); t.hemiI = t.hemiI * (1 - k * 0.2); t.clouds = true;
+  }
+  if (w === 'fog') { t.fogNear = 8; t.fogFar = 60; }
+  if (w === 'rain' || w === 'storm') { t.fogNear = Math.min(t.fogNear, 30); t.fogFar = Math.min(t.fogFar, 130); if (['pollen', 'petals', 'fireflies', 'dust'].includes(t.particles)) t.particles = 'none'; }
+  return t;
+}
+
 export class Arena {
   constructor(canvas, quality) {
     this.canvas = canvas;
@@ -63,18 +91,52 @@ export class Arena {
   }
 
   // ---------------------------------------------------------------- world building
-  setTheme(t) {
+  // env: { time: 'day'|'dawn'|'dusk'|'night', weather: 'clear'|'cloudy'|'rain'|'storm'|'snow'|'fog' }
+  setTheme(base, env) {
+    this.env = env || { time: 'day', weather: 'clear' };
+    const t = withEnv(base, this.env);
     this.theme = t;
     this.world.clear();
     this.updaters.forEach((u) => u.world && this.updaters.delete(u));
     this.scene.fog = new THREE.Fog(t.fog, t.fogNear, t.fogFar);
     this.renderer.setClearColor(t.sky[1]);
     this.hemi.color.set(t.hemi[0]); this.hemi.groundColor.set(t.hemi[1]); this.hemi.intensity = t.hemiI;
-    this.sun.color.set(t.sun); this.sun.intensity = t.sunI;
+    this.sun.color.set(t.sun); this.sun.intensity = t.sunI; this.sun.position.set(12, t.lowSun ? 8 : 22, t.lowSun ? 14 : 8);
     this.fill.intensity = t.night ? 0.5 : 0.35; this.fill.color.set(t.night ? '#8090ff' : '#ffffff');
     this.buildSky(t); this.buildGround(t); this.buildMountains(t); this.buildStadium(t); this.buildTrees(t); this.buildFlowers(t); this.buildParticles(t);
     if (t.lava) this.buildLava();
+    this.buildWeather(t, this.env.weather);
     this.buildBoard(t);
+  }
+
+  // Rain, snow and lightning on top of the theme's own particles.
+  buildWeather(t, w) {
+    if (w === 'rain' || w === 'storm') {
+      const n = w === 'storm' ? 1400 : 900, pos = new Float32Array(n * 6);
+      for (let i = 0; i < n; i++) { const x = rand(-28, 28), y = rand(0, 24), z = rand(-28, 28); pos.set([x, y, z, x - 0.05, y - 0.55, z], i * 6); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const m = new THREE.LineBasicMaterial({ color: '#b8c8e0', transparent: true, opacity: 0.45 });
+      this.world.add(new THREE.LineSegments(g, m));
+      this.addUpdater((dt) => {
+        for (let i = 0; i < n; i++) { let y = pos[i * 6 + 1] - dt * 22; if (y < 0) y += 24; pos[i * 6 + 1] = y; pos[i * 6 + 4] = y - 0.55; }
+        g.attributes.position.needsUpdate = true;
+      }, true);
+      if (w === 'storm') {
+        const flash = new THREE.AmbientLight('#dfe8ff', 0); this.world.add(flash);
+        let next = rand(4, 10), f = 0;
+        this.addUpdater((dt) => {
+          next -= dt; if (next < 0) { f = 1; next = rand(5, 14); if (this.onThunder) this.onThunder(); }
+          f = Math.max(0, f - dt * 3); flash.intensity = f > 0.6 ? 3 : f > 0.3 ? 0 : f * 4;
+        }, true);
+      }
+    }
+    if (w === 'snow' && t.particles !== 'snow') {
+      const n = 700, pos = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) pos.set([rand(-30, 30), rand(0, 20), rand(-30, 30)], i * 3);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      this.world.add(new THREE.Points(g, new THREE.PointsMaterial({ color: '#ffffff', size: 0.16, transparent: true, opacity: 0.9, depthWrite: false })));
+      this.addUpdater((dt, time) => { for (let i = 0; i < n; i++) { let y = pos[i * 3 + 1] - dt * 1.2; pos[i * 3] += Math.sin(time + i) * dt * 0.4; if (y < 0) y = 20; pos[i * 3 + 1] = y; } g.attributes.position.needsUpdate = true; }, true);
+    }
   }
 
   buildSky(t) {
@@ -86,12 +148,12 @@ export class Arena {
     const sky = new THREE.Mesh(g, m); this.world.add(sky);
     // Sun or moon disc.
     const disc = new THREE.Mesh(new THREE.CircleGeometry(t.night ? 9 : 12, 32), new THREE.MeshBasicMaterial({ color: t.night ? '#f4f6ff' : '#fff8e0', fog: false, transparent: true, opacity: t.night ? 0.95 : 0.8 }));
-    disc.position.set(120, 140, -260); disc.lookAt(0, 0, 0); this.world.add(disc);
+    disc.position.set(120, t.lowSun ? 40 : 140, -260); if (t.clouds) disc.visible = false; disc.lookAt(0, 0, 0); this.world.add(disc);
     // Drifting clouds.
-    if (!t.night) {
-      const cm = new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: true, opacity: 0.9 });
+    if (!t.night || t.clouds) {
+      const cm = new THREE.MeshLambertMaterial({ color: t.clouds ? (t.night ? '#3a4050' : '#a8aeb6') : '#ffffff', transparent: true, opacity: 0.9 });
       const clouds = new THREE.Group();
-      for (let i = 0; i < 14; i++) {
+      for (let i = 0; i < (t.clouds ? 34 : 14); i++) {
         const c = new THREE.Group();
         for (let j = 0; j < 5; j++) { const s = new THREE.Mesh(new THREE.SphereGeometry(rand(4, 8), 8, 6), cm); s.position.set(j * 6 - 12 + rand(-2, 2), rand(-1, 2), rand(-3, 3)); s.scale.y = 0.55; c.add(s); }
         const a = rand(0, Math.PI * 2), d = rand(120, 220); c.position.set(Math.cos(a) * d, rand(55, 90), Math.sin(a) * d); clouds.add(c);
@@ -269,6 +331,7 @@ export class Arena {
   }
 
   buildParticles(t) {
+    if (!t.particles || t.particles === 'none') return;
     const n = 400, pos = new Float32Array(n * 3), vel = [];
     for (let i = 0; i < n; i++) { pos[i * 3] = rand(-30, 30); pos[i * 3 + 1] = rand(0, 18); pos[i * 3 + 2] = rand(-30, 30); vel.push(rand(0.5, 1.5)); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));

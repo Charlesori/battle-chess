@@ -8,14 +8,15 @@ const CRY = {
   cute: ['cry_cute'], alien: ['cry_alien'], bug: ['cry_bug'],
 };
 const DEATH = { human: ['death_h'], orc: ['death_orc', 'death_h'], undead: ['death_undead'], monster: ['hurt', 'death_undead'], beast: ['hurt'], cute: ['hurt'], alien: ['hurt'], bug: ['hurt'] };
+const VOICE = {"upset": 3, "finisher": 2, "start": 3, "check": 3, "mate": 2, "fork": 3, "queen": 2, "capture": 4, "promote": 2, "castle": 2, "blunder": 2, "brilliant": 2, "draw": 2, "time": 1, "lowtime": 1, "victory": 2, "defeat": 1, "enpassant": 1, "resign": 1};
 const PLAYLIST = ['exploration', 'grasslands', 'lament', 'market', 'war'];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 export const Audio = {
-  ctx: null, buffers: new Map(), music: null, ambience: [], settings: { music: 0.55, sfx: 0.9, crowd: 0.6 },
+  ctx: null, buffers: new Map(), music: null, ambience: [], settings: { music: 0.55, sfx: 0.9, crowd: 0.6, commentator: true },
   init(settings) {
     Object.assign(this.settings, settings || {});
-    const unlock = () => { this.ensure(); if (this.ctx.state === 'suspended') this.ctx.resume(); if (this.pendingMusic) { const m = this.pendingMusic; this.pendingMusic = null; this.playMusic(m.name, m.opts); } };
+    const unlock = () => { this.ensure(); if (this.ctx.state === 'suspended') this.ctx.resume(); if (this._wantRain) { this._wantRain = false; this.rain(true); } if (this.pendingMusic) { const m = this.pendingMusic; this.pendingMusic = null; this.playMusic(m.name, m.opts); } };
     ['pointerdown', 'touchstart', 'keydown'].forEach((e) => window.addEventListener(e, unlock, { passive: true }));
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.pauseAll(); else this.resumeAll(); });
   },
@@ -56,6 +57,22 @@ export const Audio = {
   applause() { this.play('crowd_applause', { crowd: true, vol: 0.8 }); this.play('crowd_chant', { crowd: true, vol: 0.6, delay: 1.5 }); },
   gasp() { this.play('crowd_shout', { crowd: true, vol: 0.55 }); },
 
+  // The arena announcer. Lines don't talk over each other; important ones win.
+  async say(kind, force) {
+    if (!this.settings.commentator || !VOICE[kind]) return;
+    const now = performance.now();
+    if (!force && this._sayUntil && now < this._sayUntil) return;
+    this._sayUntil = now + 2600;
+    try {
+      this.ensure(); if (this.ctx.state !== 'running') return;
+      const name = kind + '_' + (1 + Math.floor(Math.random() * VOICE[kind]));
+      if (!this.buffers.has('v:' + name)) this.buffers.set('v:' + name, fetch('audio/voice/' + name + '.ogg').then((r) => r.arrayBuffer()).then((b) => new Promise((res, rej) => this.ctx.decodeAudioData(b, res, rej))).catch(() => null));
+      const buf = await this.buffers.get('v:' + name); if (!buf) return;
+      const src = this.ctx.createBufferSource(), g = this.ctx.createGain(); src.buffer = buf; g.gain.value = 1.1;
+      src.connect(g); g.connect(this.sfxGain); src.start();
+      this._sayUntil = performance.now() + buf.duration * 1000 + 400;
+    } catch (e) {}
+  },
   // Synthesised taps for ordinary piece moves (wood on stone).
   tap(heavy) {
     if (!this.ctx || this.ctx.state !== 'running') return;
@@ -63,6 +80,29 @@ export const Audio = {
     o.type = 'triangle'; o.frequency.setValueAtTime(heavy ? 140 : 220, t); o.frequency.exponentialRampToValueAtTime(60, t + 0.12);
     g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
     o.connect(g); g.connect(this.sfxGain); o.start(t); o.stop(t + 0.16);
+  },
+  noiseBuf() {
+    if (this._noise) return this._noise;
+    const b = this.ctx.createBuffer(1, this.ctx.sampleRate * 2, this.ctx.sampleRate), d = b.getChannelData(0);
+    let last = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
+    return (this._noise = b);
+  },
+  // Rolling thunder, synthesised from brown noise.
+  thunder() {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime, src = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+    src.buffer = this.noiseBuf(); f.type = 'lowpass'; f.frequency.value = 300;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1.2, t + 0.08); g.gain.exponentialRampToValueAtTime(0.4, t + 0.6); g.gain.exponentialRampToValueAtTime(0.001, t + 2.8);
+    src.connect(f); f.connect(g); g.connect(this.crowdGain); src.start(t + 0.3); src.stop(t + 3.2);
+  },
+  // Steady rain hiss while it rains.
+  rain(on) {
+    if (this._rain) { try { this._rain.stop(); } catch (e) {} this._rain = null; }
+    if (!on || !this.ctx || this.ctx.state !== 'running') { this._wantRain = on; return; }
+    const src = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+    const b = this.ctx.createBuffer(1, this.ctx.sampleRate * 2, this.ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    src.buffer = b; src.loop = true; f.type = 'bandpass'; f.frequency.value = 2500; f.Q.value = 0.4; g.gain.value = 0.12;
+    src.connect(f); f.connect(g); g.connect(this.crowdGain); src.start(); this._rain = src;
   },
   chime(up) {
     if (!this.ctx || this.ctx.state !== 'running') return;
@@ -84,6 +124,21 @@ export const Audio = {
     a.onended = () => { if (opts.next) opts.next(); };
   },
   gameMusic() { const n = pick(PLAYLIST.filter((x) => x !== this.musicName)); this.playMusic(n, { next: () => this.gameMusic() }); },
+  // Battle music that swells over the game music during a capture fight.
+  duel(on) {
+    if (!this.ctx || this.ctx.state !== 'running' || !this.settings.music) return;
+    if (on) {
+      if (!this._duel) { this._duel = new window.Audio('audio/music/' + pick(['battle', 'battle2']) + '.ogg'); this._duel.loop = true; }
+      const d = this._duel; d.volume = 0;
+      if (d.paused) { try { d.currentTime = Math.random() * Math.max(0, (d.duration || 60) - 20); } catch (e) {} d.play().catch(() => {}); }
+      this.fade(d, Math.min(1, this.settings.music * 1.25), 700);
+      if (this.music) this.fade(this.music, this.settings.music * 0.15, 500);
+    } else if (this._duel) {
+      const d = this._duel; this._duel = null;
+      this.fade(d, 0, 1600, () => d.pause());
+      if (this.music) this.fade(this.music, this.settings.music * (this.musicDuck || 1), 2000);
+    }
+  },
   menuMusic() { this.playMusic('market', { loop: true }); },
   stinger(name) { this.playMusic(name, { next: () => this.gameMusic() }); },
   duck(on) { this.musicDuck = on ? 0.35 : 1; if (this.music) this.fade(this.music, this.settings.music * this.musicDuck, 400); },

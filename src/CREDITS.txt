@@ -186,3 +186,8 @@ Battle
 LIBRARIES
 
   three.js (MIT), Capacitor (MIT), Firebase JS SDK (Apache 2.0), meshoptimizer (MIT)
+
+ANNOUNCER VOICE
+
+  Generated with Piper text-to-speech (MIT, https://github.com/rhasspy/piper) using the "Alan" voice
+  (Alan Pope, Mycroft Mimic 3 voices, CC BY-SA 4.0, https://github.com/MycroftAI/mimic3-voices).

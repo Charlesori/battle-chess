@@ -9,6 +9,8 @@ import { LESSONS } from './lessons.js';
 import { dailyPuzzle, puzzleAt, loadPuzzles } from './puzzles.js';
 import { Online, tierOf, weekId } from './online.js';
 import { preloadRace } from './pieces3d.js';
+import { skipBattle, BattleState } from './battle.js';
+import { finisherOf, FINISHER_WINS, FINISHER_COST } from './finishers.js';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const ui = $('#ui'), hud = $('#hud'), modal = $('#modal');
@@ -18,6 +20,24 @@ const CLOCKS = [{ id: 'none', name: 'No clock', v: null }, { id: '10', name: '10
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const icon = (pc) => window.PIECES.svgStandalone(pc);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Time of day follows the phone's clock (or the setting); weather is rolled for each battle.
+function envFor(theme, roll) {
+  const set = P().settings, h = new Date().getHours();
+  const time = set.time && set.time !== 'real' ? set.time : h >= 5 && h < 7 ? 'dawn' : h >= 7 && h < 18 ? 'day' : h >= 18 && h < 20 ? 'dusk' : 'night';
+  let weather = 'clear';
+  if (set.weather !== 'clear' && roll !== false) {
+    const W = { winter: [['snow', 45], ['cloudy', 20], ['fog', 10]], crystal: [['snow', 30], ['fog', 15]], desert: [['cloudy', 8]], volcano: [['storm', 20], ['cloudy', 20]],
+      autumn: [['rain', 20], ['cloudy', 20], ['fog', 15], ['storm', 5]], meadow: [['rain', 15], ['cloudy', 20], ['storm', 6], ['fog', 6]], blossom: [['rain', 15], ['cloudy', 15], ['fog', 8]], moonlit: [['fog', 20], ['rain', 10]] }[theme] || [];
+    let r = Math.random() * 100; for (const [w, pct] of W) { if (r < pct) { weather = w; break; } r -= pct; }
+  }
+  return { time, weather };
+}
+let currentEnv = null;
+function applyTheme(id, roll) {
+  currentEnv = envFor(id, roll);
+  arena.setTheme(themeById(id), currentEnv);
+  Audio.rain(currentEnv.weather === 'rain' || currentEnv.weather === 'storm');
+}
 const vibrate = (ms) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} };
 
 let arena, game = null, screen = 'home', setup = null, room = null;
@@ -39,7 +59,8 @@ async function boot() {
   Audio.init(P().settings);
   setLoad(10, 'Raising the stadium…');
   arena = new Arena($('#scene'), P().settings.quality);
-  arena.setTheme(themeById(P().theme));
+  applyTheme(P().theme);
+  arena.onThunder = () => Audio.thunder();
   arena.setMode(P().settings.camera);
   setLoad(40, 'Gathering the armies…');
   await showcase();
@@ -83,7 +104,7 @@ function bindInput() {
   });
   const up = (e) => {
     pts.delete(e.pointerId);
-    if (!moved && down && game && screen === 'game') game.tap(arena.pickSquare(e.clientX, e.clientY));
+    if (!moved && down && game && screen === 'game') { if (BattleState.active) skipBattle(arena); else game.tap(arena.pickSquare(e.clientX, e.clientY)); }
     if (!pts.size) { down = null; pinch = 0; }
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', (e) => { pts.delete(e.pointerId); down = null; });
@@ -166,7 +187,7 @@ function playSetup(mode, extra) {
       const k = b.dataset.k, v = b.dataset.v;
       if (k === 'mode') return playSetup(v);
       if (k === 'race') { p.race = v; Profile.save(); showcase(v); }
-      else if (k === 'theme') { p.theme = v; Profile.save(); arena.setTheme(themeById(v)); }
+      else if (k === 'theme') { p.theme = v; Profile.save(); applyTheme(v); }
       else setup[k] = k === 'level' ? +v : v;
       return playSetup(mode);
     }
@@ -190,7 +211,8 @@ async function startGame(o) {
   ui.innerHTML = '';
   hud.classList.remove('hide'); hud.innerHTML = '<div class="banner">Armies are taking the field…</div>';
   arena.setMode(P().settings.camera);
-  if (o.theme) arena.setTheme(themeById(o.theme));
+  if (o.theme || o.mode !== 'lesson') applyTheme(o.theme || P().theme);
+  if (currentEnv && currentEnv.weather !== 'clear') setTimeout(() => toast({ rain: '🌧 Rain over the arena', storm: '⛈ A storm is brewing', snow: '❄ Snow is falling', fog: '🌫 Fog rolls in', cloudy: '☁ Grey skies today' }[currentEnv.weather]), 1500);
   game = new Game(arena, o, gameUI);
   gameUI.renderHud(game);
   Audio.gameMusic();
@@ -213,6 +235,7 @@ const gameUI = {
     if (ev === 'crowd') { toast(data === 'blunder' ? 'The crowd gasps!' : 'The crowd roars! A brilliant move!'); return; }
     if (ev === 'puzzle') { toast('Not that one. Look again!'); vibrate(80); return; }
     if (ev === 'hint') return;
+    if (ev === 'battle') { const t = $('.think', hud); if (t) t.textContent = data && P().settings.battles === 'full' ? 'Tap the board to skip the battle' : ''; return; }
     if (ev === 'lesson') { if (data === 'done') return lessonDone(g); toast('Not quite. Try again!'); setTimeout(() => restartLesson(g), 900); return; }
     if (ev === 'move' && data.captured) vibrate(40);
     if (ev === 'end') return endScreen(g, data);
@@ -283,7 +306,7 @@ function leaveGame() {
   closeModal();
   if (game) { if (game.o.mode === 'online') { Online.stop(); room = null; } game.destroy(); game = null; }
   gameUI.auto = false;
-  arena.setTheme(themeById(P().theme));
+  applyTheme(P().theme);
   Audio.menuMusic();
   showcase().then(() => {}); home();
 }
@@ -355,6 +378,7 @@ function shopScreen(tab) {
       const own = p.races.includes(r.id), on = p.race === r.id, buy = !own && Profile.canBuyRace(r);
       return '<div class="card' + (on ? ' on' : '') + '"><div class="tier" style="color:' + TIER_COLORS[r.tier] + '">' + r.tier + '</div><h3>' + esc(r.name) + '</h3><p>' + esc(r.desc) + '</p>' +
         (own ? '' : '<div class="lock">' + unlockText(r) + '</div>') +
+        '<div class="fin">⚡ ' + esc(finisherOf(r.id).name) + (p.finishers.includes(r.id) ? ' ✓' : own ? ' · ' + Math.min(p.raceWins[r.id] || 0, FINISHER_WINS) + '/' + FINISHER_WINS + ' wins' + ' <button class="mini" data-a="fbuy" data-id="' + r.id + '">🪙' + FINISHER_COST + '</button>' : '') + '</div>' +
         '<div class="row"><button class="btn" data-a="preview" data-id="' + r.id + '">👁</button>' +
         (own ? (on ? '<button class="btn green" disabled>Equipped</button>' : '<button class="btn green" data-a="equip" data-id="' + r.id + '">Equip</button>') : buy ? '<button class="btn" data-a="buy" data-id="' + r.id + '"' + (p.gold < r.unlock.cost ? ' disabled' : '') + '>Buy</button>' : '<button class="btn" disabled>🔒</button>') + '</div></div>';
     }).join('');
@@ -384,10 +408,16 @@ function shopScreen(tab) {
         shopScreen(tab);
       });
     }
+    if (a === 'fbuy') {
+      const f = finisherOf(id);
+      if (p.gold < FINISHER_COST) return toast('You need ' + FINISHER_COST + ' gold, or win ' + FINISHER_WINS + ' battles with this army.');
+      if (Profile.buyFinisher(id)) { Audio.chime(true); toast('Finishing move unlocked: ' + f.name + '!'); }
+      return shopScreen(tab);
+    }
     if (a === 'preview') return previewRace(id, tab);
     if (a === 'tpreview') return previewTheme(id, tab);
-    if (a === 'tequip') { p.theme = id; Profile.save(); arena.setTheme(themeById(id)); return shopScreen(tab); }
-    if (a === 'tbuy') { const t = THEMES.find((x) => x.id === id); if (Profile.buyTheme(id)) { Audio.chime(true); p.theme = id; Profile.save(); arena.setTheme(t); toast(t.name + ' unlocked!'); } return shopScreen(tab); }
+    if (a === 'tequip') { p.theme = id; Profile.save(); applyTheme(id); return shopScreen(tab); }
+    if (a === 'tbuy') { const t = THEMES.find((x) => x.id === id); if (Profile.buyTheme(id)) { Audio.chime(true); p.theme = id; Profile.save(); applyTheme(id); toast(t.name + ' unlocked!'); } return shopScreen(tab); }
   });
 }
 async function previewRace(id, tab) {
@@ -402,9 +432,9 @@ async function previewRace(id, tab) {
 }
 function previewTheme(id, tab) {
   screen = 'preview';
-  arena.setTheme(themeById(id));
+  arena.setTheme(themeById(id), { time: 'day', weather: 'clear' });
   ui.innerHTML = '<section class="screen home"><div class="banner" style="margin:0 auto"><b>' + esc(themeById(id).name) + '</b><br>' + esc(themeById(id).desc) + '</div><div class="foot"><button class="btn big" data-a="back">Back to the Armoury</button></div></section>';
-  click(ui, () => { arena.setTheme(themeById(P().theme)); shopScreen(tab); });
+  click(ui, () => { applyTheme(P().theme); shopScreen(tab); });
 }
 
 // ---------------------------------------------------------------- puzzles and lessons
@@ -487,11 +517,16 @@ function settingsScreen(fromGame) {
     '<div class="opt"><label>Battle sounds</label><input type="range" min="0" max="1" step="0.05" value="' + s.sfx + '" data-k="sfx"></div>' +
     '<div class="opt"><label>Crowd</label><input type="range" min="0" max="1" step="0.05" value="' + s.crowd + '" data-k="crowd"></div>' +
     '<div class="opt"><label>Capture battles</label>' + seg('battles', [['full', 'Full cinematic'], ['quick', 'Quick'], ['off', 'Off']]) + '</div>' +
+    '<div class="opt"><label>Blood in battles</label>' + seg('gore', [['true', 'On'], ['false', 'Off']]) + '</div>' +
+    '<div class="opt"><label>Vibration</label>' + seg('vibrate', [['true', 'On'], ['false', 'Off']]) + '</div>' +
     '<div class="opt"><label>Piece icons above the armies</label>' + seg('icons', [['top', 'Top view only'], ['always', 'Always'], ['off', 'Off']]) + '</div>' +
+    '<div class="opt"><label>Announcer voice</label>' + seg('commentator', [['true', 'On'], ['false', 'Off']]) + '</div>' +
+    '<div class="opt"><label>Time of day</label>' + seg('time', [['real', 'Follow my clock'], ['day', 'Day'], ['dusk', 'Sunset'], ['night', 'Night']]) + '</div>' +
+    '<div class="opt"><label>Weather</label>' + seg('weather', [['random', 'Changes each battle'], ['clear', 'Always clear']]) + '</div>' +
     '<div class="opt"><label>Graphics (restart to apply)</label>' + seg('quality', [['low', 'Fast'], ['medium', 'Balanced'], ['high', 'Beautiful']]) + '</div>' +
     '<div class="btns"><button class="btn" data-a="credits">Credits</button><button class="btn big" data-a="done">Done</button></div>';
   openModal(html, (a, b) => {
-    if (a === 'set') { s[b.dataset.k] = b.dataset.v; Profile.save(); if (b.dataset.k === 'icons' && game) game.refreshIcons(); if (b.dataset.k === 'icons' && showGame) showGame.refreshIcons(); return settingsScreen(fromGame); }
+    if (a === 'set') { s[b.dataset.k] = b.dataset.v === 'true' ? true : b.dataset.v === 'false' ? false : b.dataset.v; Audio.settings.commentator = s.commentator; Profile.save(); if ((b.dataset.k === 'time' || b.dataset.k === 'weather') && !game) applyTheme(p.theme); if (b.dataset.k === 'icons' && game) game.refreshIcons(); if (b.dataset.k === 'icons' && showGame) showGame.refreshIcons(); return settingsScreen(fromGame); }
     if (a === 'credits') { closeModal(); return creditsScreen(); }
     if (a === 'done') { const n = $('#nm').value.trim(); if (n) p.name = n.slice(0, 16); Profile.save(); closeModal(); if (!fromGame) home(); }
   });

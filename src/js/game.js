@@ -2,7 +2,7 @@
 // and every mode (computer, pass and play, campaign, online, puzzle, lesson, replay).
 import * as THREE from 'three';
 import { Piece3D, preloadRace } from './pieces3d.js';
-import { battle, moveTo, celebrate } from './battle.js';
+import { battle, moveTo, celebrate, clearScars, BattleState } from './battle.js';
 import { sqToXZ } from './arena.js';
 import { Audio } from './audio.js';
 import { Profile } from './progress.js';
@@ -10,6 +10,20 @@ import { Profile } from './progress.js';
 const Chess = window.Chess;
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 const SAVE_KEY = 'bc-save-v1';
+
+// Squares a piece on sq attacks (for spotting forks).
+function attacksFrom(b, sq) {
+  const pc = b[sq]; if (!pc) return [];
+  const t = pc.toLowerCase(), white = pc < 'a', out = [], f0 = sq & 7, r0 = sq >> 3;
+  const add = (f, r) => { if (f >= 0 && f < 8 && r >= 0 && r < 8) { out.push(r * 8 + f); return !b[r * 8 + f]; } return false; };
+  const ray = (df, dr) => { let f = f0 + df, r = r0 + dr; while (add(f, r)) { f += df; r += dr; } };
+  if (t === 'n') [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]].forEach(([a, c]) => add(f0 + a, r0 + c));
+  if (t === 'k') for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) if (a || c) add(f0 + a, r0 + c);
+  if (t === 'p') { const d = white ? -1 : 1; add(f0 - 1, r0 + d); add(f0 + 1, r0 + d); }
+  if (t === 'b' || t === 'q') [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([a, c]) => ray(a, c));
+  if (t === 'r' || t === 'q') [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, c]) => ray(a, c));
+  return out;
+}
 
 let worker = null, reqId = 0;
 const pending = new Map();
@@ -44,11 +58,13 @@ export class Game {
   raceOf(color) { return color === 'w' ? this.o.whiteRace : this.o.blackRace; }
 
   async start() {
+    clearScars(this.arena);
     await Promise.all([preloadRace(this.o.whiteRace), preloadRace(this.o.blackRace)]);
     if (this.o.moves) for (const m of this.o.moves) { const d = this.c.move(m); if (d) this.record(d, true); }
     await this.sync();
     this.arena.setSide(this.o.you === 'b' ? 'b' : 'w');
     this.timer = setInterval(this.tick, 100);
+    if (this.o.mode !== 'replay' && this.o.mode !== 'lesson' && this.ui) setTimeout(() => Audio.say('start'), 1200);
     this.emit('update');
     this.next();
   }
@@ -97,8 +113,8 @@ export class Game {
     // Crowd reaction to the player's last move, judged by how the computer's outlook changed.
     if (this.lastEval != null && r.move.score != null && Math.abs(r.move.score) < 50000) {
       const swing = r.move.score - this.lastEval;
-      if (swing > 250) { Audio.gasp(); this.arena.roar(0.6); this.emit('crowd', 'blunder'); }
-      else if (swing < -180) { Audio.roar(true); this.arena.roar(0.9); this.emit('crowd', 'brilliant'); }
+      if (swing > 250) { Audio.gasp(); Audio.say('blunder'); this.arena.roar(0.6); this.emit('crowd', 'blunder'); }
+      else if (swing < -180) { Audio.roar(true); Audio.say('brilliant'); this.arena.roar(0.9); this.emit('crowd', 'brilliant'); }
     }
     this.lastEval = r.move.score;
     await this.play({ from: r.move.from, to: r.move.to, promo: r.move.promo });
@@ -116,6 +132,7 @@ export class Game {
     this.sel = -1; this.arena.clearHighlights();
     this.record(d, false);
     this.emit('move', d);
+    if (!opts.fast && this.o.mode !== 'replay') this.commentMove(d);
     await this.animate(d, opts.fast);
     this.busy = false;
     this.highlight();
@@ -136,6 +153,26 @@ export class Game {
     this.last = d;
   }
 
+  commentMove(d) {
+    if (this.c.status().reason === 'checkmate') return; // announced at the end
+    const cap = d.captured && d.captured.toLowerCase();
+    if (cap === 'q') return Audio.say('queen');
+    if (this.c.inCheck()) {
+      // A check that also hits a big piece is a royal fork.
+      const hits = attacksFrom(this.c.b, d.to).filter((s) => { const p = this.c.b[s]; return p && (p < 'a') !== (d.piece < 'a') && 'qr'.includes(p.toLowerCase()); });
+      return Audio.say(hits.length && d.piece.toLowerCase() !== 'q' ? 'fork' : 'check', true);
+    }
+    if (d.promo) return Audio.say('promote');
+    if (d.flag === 'e') return Audio.say('enpassant');
+    if (d.flag === 'k' || d.flag === 'q') return Audio.say('castle');
+    if (d.piece.toLowerCase() !== 'q' && d.piece.toLowerCase() !== 'k') {
+      const val = { p: 1, n: 3, b: 3, r: 5, q: 9 }, mine = val[d.piece.toLowerCase()];
+      const hits = attacksFrom(this.c.b, d.to).filter((s) => { const p = this.c.b[s]; return p && (p < 'a') !== (d.piece < 'a') && p.toLowerCase() !== 'p' && p.toLowerCase() !== 'k' && val[p.toLowerCase()] >= mine; });
+      if (hits.length >= 2) return Audio.say('fork');
+    }
+    if (cap && cap !== 'p' && Math.random() < 0.6) setTimeout(() => Audio.say('capture'), 900);
+  }
+
   async animate(d, fast) {
     const A = this.arena, mover = this.pieces.get(d.from);
     if (!mover) { await this.sync(); return; }
@@ -147,7 +184,12 @@ export class Game {
       if (victim) {
         this.dying = [victim];
         // En passant: walk to the victim's square first, then onto the target square.
-        await battle(A, mover, victim, d.flag === 'e' ? vs : d.to, mode);
+        const mine = this.isHuman(d.piece < 'a' ? 'w' : 'b') && this.o.you !== 'both';
+        const fin = (mine || this.o.mode === 'local') && (Profile.p.finishers || []).includes(mover.raceId);
+        BattleState.gore = Profile.p.settings.gore !== false; BattleState.vibrate = Profile.p.settings.vibrate !== false;
+        this.emit('battle', true);
+        await battle(A, mover, victim, d.flag === 'e' ? vs : d.to, mode, { finisher: fin });
+        this.emit('battle', false);
         this.dying = [];
         if (d.flag === 'e') await moveTo(A, mover, d.to, { fast });
       } else await moveTo(A, mover, d.to, { fast });
@@ -243,6 +285,7 @@ export class Game {
       const loser = k.running, winner = loser === 'w' ? 'b' : 'w';
       if (this.o.mode !== 'online' || this.isHuman(loser)) this.end({ over: true, winner, result: winner === 'w' ? '1-0' : '0-1', reason: 'time' });
     }
+    if (k[k.running] < 20000 && this.isHuman(k.running) && !this.lowSaid) { this.lowSaid = true; Audio.say('lowtime'); }
     this.emit('clock', k);
   }
 
@@ -297,6 +340,11 @@ export class Game {
       const kp = sqToXZ(this.c.k[st.winner === 'w' ? 'b' : 'w']); this.arena.focus(new THREE.Vector3(kp.x, 0.8, kp.z), 7, 0.9, null);
     }
     this.arena.roar(1);
+    if (this.o.mode !== 'replay' && this.o.mode !== 'lesson') {
+      const line = st.reason === 'checkmate' ? 'mate' : st.reason === 'time' ? 'time' : st.reason === 'resignation' ? 'resign' : st.winner ? null : 'draw';
+      if (line) Audio.say(line, true);
+      if (this.o.you !== 'both' && this.o.mode !== 'puzzle') setTimeout(() => Audio.say(result === 'win' ? 'victory' : result === 'loss' ? 'defeat' : 'draw', true), 2300);
+    }
     if (this.o.mode === 'puzzle') { Audio.applause(); this.emit('end', { st, result, puzzle: true }); return; }
     if (result === 'win') { Audio.stinger('victory'); Audio.applause(); Audio.roar(true); }
     else if (result === 'loss') { Audio.stinger('defeat'); Audio.gasp(); }
@@ -306,7 +354,7 @@ export class Game {
       result: you === 'both' ? 'draw' : result, mode: this.o.mode === 'campaign' ? 'ai' : this.o.mode === 'online' ? 'online' : this.o.mode, level: this.o.level || 1,
       captures: this.myCaptures, promotions: this.promotions, queens: this.queens, mate: st.reason === 'checkmate', blitz, online: this.o.mode === 'online',
       campaign: this.o.campaign || 0, moves: this.uci.length, uci: this.uci.slice(), startFen: this.startFen === Chess.START ? null : this.startFen,
-      whiteName: this.o.names ? this.o.names.w : 'White', blackName: this.o.names ? this.o.names.b : 'Black', whiteRace: this.o.whiteRace, blackRace: this.o.blackRace,
+      whiteName: this.o.names ? this.o.names.w : 'White', blackName: this.o.names ? this.o.names.b : 'Black', whiteRace: this.o.whiteRace, blackRace: this.o.blackRace, myRace: you === 'w' ? this.o.whiteRace : you === 'b' ? this.o.blackRace : null,
     });
     this.emit('end', { st, result, summary });
   }
@@ -325,7 +373,7 @@ export class Game {
     this.over = true; clearInterval(this.timer);
     if (this.updater) this.arena.removeUpdater(this.updater);
     this.pieces.forEach((p) => p.dispose()); this.pieces.clear();
-    this.arena.clearHighlights(); this.arena.timeScale = 1; this.arena.resetFocus();
+    this.arena.clearHighlights(); this.arena.timeScale = 1; this.arena.resetFocus(); clearScars(this.arena);
   }
 }
 

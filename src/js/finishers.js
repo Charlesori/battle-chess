@@ -1,0 +1,31 @@
+// Finishing moves: each army has a signature killing blow, unlocked by winning 10 battles with that army or for gold.
+export const FINISHER_WINS = 10, FINISHER_COST = 500;
+export const FINISHERS = {
+  classic: { name: 'Grandmaster’s Verdict', style: 'smite', color: '#ffd76a' },
+  kingdom: { name: 'Holy Smite', style: 'smite', color: '#fff1a8' },
+  barbarians: { name: 'Bloodrage', style: 'rage', color: '#ff3b2a' },
+  wizards: { name: 'Arcane Storm', style: 'storm', color: '#9b7bff' },
+  undead: { name: 'Soul Drain', style: 'drain', color: '#7dff9a' },
+  orcs: { name: 'Waaagh Quake', style: 'quake', color: '#9acd32' },
+  woodelves: { name: 'Thorn Burst', style: 'thorns', color: '#5fbf3a' },
+  nightelves: { name: 'Moonfall', style: 'moonfall', color: '#8fb8ff' },
+  dwarves: { name: 'Earthshatter', style: 'quake', color: '#c8a060' },
+  goblins: { name: 'Dirty Trick', style: 'toxic', color: '#a6e22e' },
+  demons: { name: 'Hellfire', style: 'fire', color: '#ff5a1a' },
+  dragonkin: { name: 'Dragon’s Breath', style: 'fire', color: '#ffae2a' },
+  pirates: { name: 'Broadside', style: 'rage', color: '#ffcc66' },
+  ninjas: { name: 'Shadow Strike', style: 'shadow', color: '#6a4aff' },
+  frost: { name: 'Deep Freeze', style: 'frost', color: '#aef0ff' },
+  dinos: { name: 'Primal Stomp', style: 'quake', color: '#b07a40' },
+  fungal: { name: 'Spore Cloud', style: 'toxic', color: '#d27aff' },
+  critters: { name: 'Stampede', style: 'rage', color: '#ffb36a' },
+  slimes: { name: 'Gulp', style: 'toxic', color: '#4fe07a' },
+  robots: { name: 'Overload Laser', style: 'tech', color: '#4ff0ff' },
+  aliens: { name: 'Abduction Beam', style: 'moonfall', color: '#7cff4a' },
+  barnyard: { name: 'Pitchfork Panic', style: 'rage', color: '#ffd24a' },
+  swarm: { name: 'Thousand Stings', style: 'toxic', color: '#e0c030' },
+  spirits: { name: 'Banshee Wail', style: 'drain', color: '#b8e8ff' },
+  zombies: { name: 'Feeding Frenzy', style: 'drain', color: '#8ab04a' },
+  skyfolk: { name: 'Thunderclap', style: 'storm', color: '#cfe8ff' },
+};
+export const finisherOf = (raceId) => FINISHERS[raceId] || FINISHERS.classic;
