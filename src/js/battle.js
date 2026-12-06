@@ -214,7 +214,7 @@ function projectile(arena, from, to, color) {
 }
 
 // ---------------------------------------------------------------- finishing moves
-async function finisher(arena, style, color, pos, attackerPos) {
+export async function finisher(arena, style, color, pos, attackerPos) {
   const P = new THREE.Vector3(pos.x, TILE, pos.z), add = (m) => { arena.fxLayer.add(m); return m; };
   const glowMat = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o == null ? 0.8 : o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   S(() => { arena.shake(0.6); vib([60, 40, 120]); });

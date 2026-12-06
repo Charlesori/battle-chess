@@ -2,7 +2,10 @@
 // and every mode (computer, pass and play, campaign, online, puzzle, lesson, replay).
 import * as THREE from 'three';
 import { Piece3D, preloadRace, preloadHeroes } from './pieces3d.js';
-import { battle, moveTo, celebrate, clearScars, BattleState } from './battle.js';
+import { battle, moveTo, travel, celebrate, clearScars, BattleState, finisher } from './battle.js';
+import { powerOf, targets as powerTargets, apply as powerApply, aiChoose, POWER_FROM_MOVE } from './abilities.js';
+import { finisherOf } from './finishers.js';
+import { raceById } from './races.js';
 import { sqToXZ } from './arena.js';
 import { Audio } from './audio.js';
 import { Profile } from './progress.js';
@@ -44,16 +47,19 @@ export class Game {
     this.startFen = this.c.fen();
     this.pieces = new Map();
     this.sel = -1; this.busy = false; this.over = false;
-    this.hints = o.mode === 'ai' || o.mode === 'campaign' ? 3 : o.mode === 'puzzle' ? 1 : 0;
+    this.hints = o.mode === 'ai' || o.mode === 'campaign' || o.mode === 'realms' ? 3 : o.mode === 'puzzle' ? 1 : 0;
     this.captures = { w: [], b: [] }; this.promotions = 0; this.queens = 0; this.myCaptures = 0;
     this.uci = [];
     this.lastEval = null;
     this.step = 0; // puzzle step
+    this.plies = 0;
+    if (o.mode === 'realms') this.power = { w: { p: powerOf(o.whiteRace), used: false }, b: { p: powerOf(o.blackRace), used: false } };
     if (o.clock) this.clock = { w: o.clockLeft ? o.clockLeft.w : o.clock.base * 1000, b: o.clockLeft ? o.clockLeft.b : o.clock.base * 1000, inc: (o.clock.inc || 0) * 1000, running: null, last: 0 };
     this.tick = this.tick.bind(this);
   }
 
   get you() { return this.o.you; }
+  isAI() { return this.o.mode === 'ai' || this.o.mode === 'campaign' || this.o.mode === 'realms'; }
   isHuman(color) { return this.o.you === 'both' || this.o.you === color; }
   raceOf(color) { return color === 'w' ? this.o.whiteRace : this.o.blackRace; }
   heroFor(pc) { const h = this.o.heroes && this.o.heroes[pc < 'a' ? 'w' : 'b']; const t = pc.toLowerCase(); return h && (t === 'k' || t === 'q') ? h[t] : null; }
@@ -104,6 +110,11 @@ export class Game {
 
   async computerMove() {
     const lvl = window.BattleAI.LEVELS[(this.o.level || 1) - 1];
+    const color = this.c.turn;
+    if (this.canPower(color) && Math.random() < 0.3) {
+      const ch = aiChoose(this.c, color, this.power[color].p.type, window.BattleAI.evaluate);
+      if (ch && ch.score > window.BattleAI.evaluate(this.c) + 60) { await new Promise((r) => setTimeout(r, 600)); return this.usePower(color, ch.picks); }
+    }
     this.thinking = true; this.emit('thinking', true);
     const t0 = performance.now();
     const r = await ai(this.c.fen(), { start: this.startFen, moves: this.uci }, { depth: lvl.depth, timeMs: lvl.timeMs, noise: lvl.noise });
@@ -145,7 +156,7 @@ export class Game {
   }
 
   record(d, silent) {
-    this.uci.push(d.uci);
+    this.uci.push(d.uci); this.plies++;
     if (d.captured) {
       this.captures[d.piece < 'a' ? 'w' : 'b'].push(d.captured);
       if (this.isHuman(d.piece < 'a' ? 'w' : 'b') && this.o.you !== 'both') { this.myCaptures++; if (d.captured.toLowerCase() === 'q') this.queens++; }
@@ -224,6 +235,7 @@ export class Game {
   }
   async tap(sq) {
     if (!this.canAct() || sq < 0) return;
+    if (this.powerSel) return this.powerTap(sq);
     const pc = this.c.b[sq], mine = pc && ((pc < 'a') === (this.c.turn === 'w'));
     if (this.sel >= 0) {
       const opts = this.c.moves({ square: this.sel }).filter((m) => m.to === sq);
@@ -250,11 +262,66 @@ export class Game {
     const A = this.arena; A.clearHighlights();
     if (this.last) { A.markSquare(this.last.from, '#ffe066', 0.32); A.markSquare(this.last.to, '#ffe066', 0.42); }
     if (this.c.inCheck() && !this.over) A.markSquare(this.c.k[this.c.turn], '#ff3030', 0.55);
+    if (this.powerSel) { const c = this.c.turn, pw = this.power[c].p; this.powerSel.picks.forEach((s) => A.markSquare(s, '#c77dff', 0.6)); powerTargets(this.c, c, pw.type, this.powerSel.picks).forEach((s) => A.markSquare(s, '#c77dff', 0.75, 'ring')); return; }
     if (this.hintMarks) { A.markSquare(this.hintMarks[0], '#4fc3f7', 0.55, 'ring'); A.markSquare(this.hintMarks[1], '#4fc3f7', 0.6); }
     if (this.sel >= 0) {
       A.markSquare(this.sel, '#6cff8c', 0.45);
       for (const m of this.c.moves({ square: this.sel })) A.markSquare(m.to, m.captured ? '#ff5a4a' : '#2ecc71', m.captured ? 0.75 : 0.7, m.captured ? 'ring' : 'dot');
     }
+  }
+
+  // ---------------------------------------------------------------- Clash of Realms powers
+  canPower(color) { const pw = this.power && this.power[color]; return !!pw && !pw.used && this.plies >= POWER_FROM_MOVE && !this.over; }
+  startPower() {
+    if (!this.canAct() || !this.canPower(this.c.turn)) return false;
+    if (!powerTargets(this.c, this.c.turn, this.power[this.c.turn].p.type, []).length) { this.emit('power', 'none'); return null; }
+    this.powerSel = { picks: [] }; this.sel = -1; this.highlight(); return true;
+  }
+  cancelPower() { this.powerSel = null; this.highlight(); }
+  powerTap(sq) {
+    const color = this.c.turn, pw = this.power[color].p, ps = this.powerSel;
+    const ok = powerTargets(this.c, color, pw.type, ps.picks);
+    if (!ok.includes(sq)) { this.cancelPower(); this.emit('power', 'cancel'); return; }
+    ps.picks.push(sq); Audio.tap(false);
+    if (ps.picks.length >= pw.steps) { const picks = ps.picks; this.powerSel = null; this.usePower(color, picks); } else this.highlight();
+  }
+  async usePower(color, picks) {
+    const pw = this.power[color].p, fen = powerApply(this.c, color, pw.type, picks);
+    if (!fen) return;
+    this.power[color].used = true; this.busy = true; this.arena.clearHighlights();
+    if (this.clock && this.clock.running) { this.clock[color] -= performance.now() - this.clock.last; this.clock[color] += this.clock.inc; this.clock.running = null; }
+    this.emit('power', { color, name: pw.name });
+    Audio.say('finisher', true); Audio.roar(true); this.arena.roar(1);
+    const A = this.arena, fx = finisherOf(this.raceOf(color)), [a, z] = picks, pa = sqToXZ(a);
+    const pos = new THREE.Vector3(pa.x, 0.44, pa.z);
+    if (pw.type === 'smite') {
+      const v = this.pieces.get(a); this.pieces.delete(a);
+      await finisher(A, fx.style === 'drain' ? 'storm' : fx.style, fx.color, pos, pos.clone().add(new THREE.Vector3(0, 0, color === 'w' ? 2 : -2)));
+      if (v) { Audio.death(raceById(this.raceOf(color === 'w' ? 'b' : 'w')).cry || 'human'); await fade(A, v); }
+    } else if (pw.type === 'raise' || pw.type === 'empower') {
+      const old = this.pieces.get(a); if (old) { old.dispose(); this.pieces.delete(a); }
+      const pc = pw.type === 'raise' ? (color === 'w' ? 'P' : 'p') : (color === 'w' ? 'N' : 'n');
+      const np = new Piece3D(this.raceOf(color), pc, a, this.heroFor(pc)); np.setIcons(Profile.p.settings.icons, A.mode);
+      np.group.position.set(pa.x, 0.44 - 1.2, pa.z); A.pieceLayer.add(np.group); this.pieces.set(a, np); await np.ready;
+      finisher(A, 'smite', fx.color, pos, pos);
+      await new Promise((r) => { let t = 0; const u = A.addUpdater((dt) => { t += dt; const k = Math.min(1, t / 0.8); np.group.position.y = 0.44 - 1.2 * (1 - k); if (k >= 1) { A.removeUpdater(u); r(); } }); });
+      if (np.hasRole('cheer')) np.play('cheer', { once: true });
+    } else if (pw.type === 'swap') {
+      const p1 = this.pieces.get(a), p2 = this.pieces.get(z), x1 = sqToXZ(a), x2 = sqToXZ(z);
+      finisher(A, 'shadow', fx.color, pos, pos);
+      await Promise.all([p1 && travel(A, p1, x2.x, x2.z, { hop: true, height: 1.2 }), p2 && travel(A, p2, x1.x, x1.z, { hop: true, height: 1.6 })]);
+      this.pieces.set(z, p1); this.pieces.set(a, p2);
+      [[p1, z], [p2, a]].forEach(([p, s]) => { if (p) { p.sq = s; p.group.userData.sq = s; p.restFacing(); } });
+    } else if (pw.type === 'blink') {
+      const p1 = this.pieces.get(a), x2 = sqToXZ(z); this.pieces.delete(a);
+      finisher(A, 'moonfall', fx.color, pos, pos);
+      await new Promise((r) => setTimeout(r, 300));
+      if (p1) { p1.group.position.set(x2.x, 0.44, x2.z); p1.sq = z; p1.group.userData.sq = z; this.pieces.set(z, p1); }
+      finisher(A, 'moonfall', fx.color, new THREE.Vector3(x2.x, 0.44, x2.z), pos);
+    }
+    this.c.load(fen); this.startFen = fen; this.uci = []; this.plies++; this.last = null;
+    this.busy = false; this.highlight(); this.emit('update');
+    this.next();
   }
 
   // ---------------------------------------------------------------- hints and undo
@@ -352,9 +419,9 @@ export class Game {
     else { Audio.roar(false); }
     const blitz = this.o.clock && this.o.clock.base <= 300;
     const summary = (this.o.mode === 'replay' || this.o.mode === 'lesson') ? null : Profile.finishGame({
-      result: you === 'both' ? 'draw' : result, mode: this.o.mode === 'campaign' ? 'ai' : this.o.mode === 'online' ? 'online' : this.o.mode, level: this.o.level || 1,
+      result: you === 'both' ? 'draw' : result, mode: this.o.mode === 'campaign' || this.o.mode === 'realms' ? 'ai' : this.o.mode === 'online' ? 'online' : this.o.mode, level: this.o.level || 1,
       captures: this.myCaptures, promotions: this.promotions, queens: this.queens, mate: st.reason === 'checkmate', blitz, online: this.o.mode === 'online',
-      campaign: this.o.campaign || 0, moves: this.uci.length, uci: this.uci.slice(), startFen: this.startFen === Chess.START ? null : this.startFen,
+      campaign: this.o.campaign || 0, moves: this.plies, uci: this.o.mode === 'realms' ? [] : this.uci.slice(), startFen: this.startFen === Chess.START ? null : this.startFen,
       whiteName: this.o.names ? this.o.names.w : 'White', blackName: this.o.names ? this.o.names.b : 'Black', whiteRace: this.o.whiteRace, blackRace: this.o.blackRace, myRace: you === 'w' ? this.o.whiteRace : you === 'b' ? this.o.blackRace : null,
     });
     this.emit('end', { st, result, summary });
@@ -378,3 +445,7 @@ export class Game {
   }
 }
 
+
+function fade(arena, piece) {
+  return new Promise((r) => { let t = 0; const u = arena.addUpdater((dt) => { t += dt; const k = Math.min(1, t / 0.6); piece.setOpacity(1 - k); piece.group.position.y = 0.44 - k * 0.4; if (k >= 1) { arena.removeUpdater(u); piece.dispose(); r(); } }); });
+}

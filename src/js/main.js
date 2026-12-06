@@ -12,6 +12,7 @@ import { preloadRace } from './pieces3d.js';
 import { skipBattle, BattleState } from './battle.js';
 import { HEROES, heroById, heroRequirement } from './heroes.js';
 import { seasonId, seasonName, daysLeft, tierReward, TIERS, XP_PER_TIER, seasonHeroes } from './season.js';
+import { powerOf, POWER_FROM_MOVE } from './abilities.js';
 import { finisherOf, FINISHER_WINS, FINISHER_COST } from './finishers.js';
 
 const $ = (s, r) => (r || document).querySelector(s);
@@ -175,11 +176,12 @@ function playSetup(mode, extra) {
   const seg = (key, items, cur) => '<div class="seg">' + items.map((i) => '<button data-a="set" data-k="' + key + '" data-v="' + i.v + '" class="' + (String(cur) === String(i.v) ? 'on' : '') + '">' + esc(i.n) + '</button>').join('') + '</div>';
   const enemyChoices = [{ v: 'random', n: '🎲 Random' }].concat(RACES.map((r) => ({ v: r.id, n: r.name })));
   ui.innerHTML = '<section class="screen panel"><div class="head"><button class="iconbtn" data-a="back">←</button><h2>Battle</h2></div>' +
-    '<div class="opt"><label>Opponent</label>' + seg('mode', [{ v: 'ai', n: '🤖 Computer' }, { v: 'local', n: '👥 Friend on this phone' }], mode) + '</div>' +
-    (mode === 'ai' ? '<div class="opt"><label>Computer strength</label>' + seg('level', LEVEL_NAMES.map((n, i) => ({ v: i + 1, n })), setup.level) + '</div>' +
+    '<div class="opt"><label>Opponent</label>' + seg('mode', [{ v: 'ai', n: '🤖 Computer' }, { v: 'realms', n: '⚡ Clash of Realms' }, { v: 'local', n: '👥 Friend on this phone' }], mode) + '</div>' +
+    (mode === 'realms' ? '<p style="color:var(--dim);font-size:12px;margin:-4px 0 10px">Chess with one special power per army, usable once from move ' + POWER_FROM_MOVE + '. Not ranked. Your power: <b style="color:var(--gold)">' + esc(powerOf(p.race).name) + '</b> (' + esc(powerOf(p.race).desc) + ')</p>' : '') +
+    (mode !== 'local' ? '<div class="opt"><label>Computer strength</label>' + seg('level', LEVEL_NAMES.map((n, i) => ({ v: i + 1, n })), setup.level) + '</div>' +
       '<div class="opt"><label>Your side</label>' + seg('color', [{ v: 'w', n: 'White (move first)' }, { v: 'b', n: 'Black' }, { v: 'r', n: 'Random' }], setup.color) + '</div>' : '') +
-    '<div class="opt"><label>' + (mode === 'ai' ? 'Your army' : 'White army') + '</label>' + seg('race', own.map((r) => ({ v: r.id, n: r.name })), p.race) + '</div>' +
-    '<div class="opt"><label>' + (mode === 'ai' ? 'Enemy army' : 'Black army') + '</label>' + seg('enemy', enemyChoices, setup.enemy) + '</div>' +
+    '<div class="opt"><label>' + (mode !== 'local' ? 'Your army' : 'White army') + '</label>' + seg('race', own.map((r) => ({ v: r.id, n: r.name })), p.race) + '</div>' +
+    '<div class="opt"><label>' + (mode !== 'local' ? 'Enemy army' : 'Black army') + '</label>' + seg('enemy', enemyChoices, setup.enemy) + '</div>' +
     '<div class="opt"><label>Arena</label>' + seg('theme', THEMES.filter((t) => p.themes.includes(t.id)).map((t) => ({ v: t.id, n: t.name })), p.theme) + '</div>' +
     '<div class="opt"><label>Clock</label>' + seg('clock', CLOCKS.map((c) => ({ v: c.id, n: c.name })), setup.clock) + '</div>' +
     '<div class="foot"><button class="btn big" data-a="go">To battle!</button></div></section>';
@@ -238,6 +240,7 @@ const gameUI = {
     if (ev === 'crowd') { toast(data === 'blunder' ? 'The crowd gasps!' : 'The crowd roars! A brilliant move!'); return; }
     if (ev === 'puzzle') { toast('Not that one. Look again!'); vibrate(80); return; }
     if (ev === 'hint') return;
+    if (ev === 'power') { if (data === 'cancel') toast('Power cancelled.'); else if (data === 'none') toast('No valid targets for your power right now.'); else { toast('⚡ ' + (data.color === g.o.you ? 'You use ' : 'The enemy uses ') + data.name + '!', 3000); } return; }
     if (ev === 'battle') { const t = $('.think', hud); if (t) t.textContent = data && P().settings.battles === 'full' ? 'Tap the board to skip the battle' : ''; return; }
     if (ev === 'lesson') { if (data === 'done') return lessonDone(g); toast('Not quite. Try again!'); setTimeout(() => restartLesson(g), 900); return; }
     if (ev === 'move' && data.captured) vibrate(40);
@@ -264,6 +267,7 @@ const gameUI = {
       : '<button class="btn" data-a="view">' + (arena.mode === 'top' ? '🎥 3D' : '🗺 Top') + '</button>' +
         (g.hints || o.mode === 'puzzle' ? '<button class="btn blue" data-a="hint">💡 ' + g.hints + '</button>' : '') +
         (o.mode === 'ai' || o.mode === 'local' ? '<button class="btn" data-a="undo">↶ Undo</button>' : '') +
+        (o.mode === 'realms' ? (() => { const c = o.you, pw = g.power[c]; return '<button class="btn' + (g.canPower(c) ? ' big' : '') + '" data-a="power" style="grid-column:auto;font-size:13px;padding:9px 4px">⚡ ' + esc(pw.p.name) + (pw.used ? ' ✓' : g.plies < POWER_FROM_MOVE ? ' (move ' + POWER_FROM_MOVE + ')' : '') + '</button>'; })() : '') +
         '<button class="btn" data-a="menu">☰</button>';
     hud.innerHTML = bar(top) + '<div class="mid">' + banner + '<div class="think"></div></div><div><div class="moves">' + mv + '</div>' + bar(bot) + '<div class="bar">' + buttons + '</div></div>';
     const ml = $('.moves', hud); ml.scrollLeft = ml.scrollWidth;
@@ -272,6 +276,13 @@ const gameUI = {
       if (a === 'view') { const m = arena.mode === 'top' ? '3d' : 'top'; arena.setMode(m); P().settings.camera = m; Profile.save(); g.refreshIcons(); this.renderHud(g); }
       if (a === 'hint') { if (!g.hints) return toast('No hints left in this battle.'); g.hint().then((ok) => { if (ok) this.renderHud(g); }); }
       if (a === 'undo') { if (g.canUndo()) g.undo(); }
+      if (a === 'power') {
+        const pw = g.power[o.you];
+        if (pw.used) return toast('Your power is spent for this battle.');
+        if (g.plies < POWER_FROM_MOVE) return toast(pw.p.name + ' awakens at move ' + POWER_FROM_MOVE + '.');
+        if (g.powerSel) { g.cancelPower(); return toast('Power cancelled.'); }
+        const r = g.startPower(); if (r === null) return; if (r) toast('⚡ ' + pw.p.name + ': ' + pw.p.desc + ' Tap the glowing squares.', 4000); else toast('Wait for your turn.');
+      }
       if (a === 'menu') gameMenu();
       if (a === 'rfwd') replayStep(1); if (a === 'rback') replayStep(-1); if (a === 'rstart') replayStep(-999);
       if (a === 'rplay') { this.auto = !this.auto; this.renderHud(g); if (this.auto) replayAuto(); }
