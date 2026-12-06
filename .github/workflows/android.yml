@@ -1,0 +1,72 @@
+name: Build Android beta
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: [assets/**]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+      HAS_KEY: ${{ secrets.BC_KEYSTORE_B64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install
+        run: npm ci
+      - name: Test chess rules
+        run: npm test
+      - name: Build web game and sync to Android
+        run: |
+          npm run build:web
+          npx cap sync android
+      - name: Build signed release APK
+        if: env.HAS_KEY == 'true'
+        working-directory: android
+        env:
+          BC_KEYSTORE_PASSWORD: ${{ secrets.BC_KEYSTORE_PASSWORD }}
+          BC_KEY_ALIAS: battlechess
+        run: |
+          echo "${{ secrets.BC_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
+          export BC_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/app.apk"
+      - name: Build debug APK (no signing key set yet)
+        if: env.HAS_KEY != 'true'
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/app.apk"
+      - name: Name the APK
+        run: |
+          mkdir -p out
+          cp "$RUNNER_TEMP/app.apk" out/BattleChess-beta-${{ github.run_number }}.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BattleChess-beta-${{ github.run_number }}
+          path: out/*.apk
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: beta-${{ github.run_number }}
+          name: Battle Chess beta ${{ github.run_number }}
+          prerelease: true
+          files: out/*.apk
+          body: |
+            Install on Android: download the .apk below on the phone, open it, and allow "Install unknown apps" for your browser or Files app when asked.
+            Updates install over the previous version and keep your games.

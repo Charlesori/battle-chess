@@ -1,0 +1,20 @@
+{
+  "name": "battle-chess",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Battle Chess - chess for Android with animated battles",
+  "scripts": {
+    "build:web": "node scripts/build-web.js",
+    "sync": "npm run build:web && npx cap sync android",
+    "test": "node test/engine.test.js"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/browser": "^6.0.6",
+    "@capacitor/core": "^6.2.0",
+    "firebase": "^10.14.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0"
+  }
+}

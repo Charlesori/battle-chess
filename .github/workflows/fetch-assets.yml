@@ -1,0 +1,43 @@
+name: Fetch asset sources
+
+on:
+  push:
+    branches: [main]
+    paths: [assets/model-sources.txt, assets/audio-sources.txt]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download models
+        run: |
+          mkdir -p assets/raw/models && cd assets/raw/models
+          grep -v '^#' ../../model-sources.txt | grep -v '^$' | while read -r url name lic page; do
+            [ -s "$name.glb" ] && continue
+            curl -sSL --fail --retry 3 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36" -e "https://poly.pizza/" -H "Origin: https://poly.pizza" -o "$name.glb" "$url" || echo "FAILED $url"
+            curl -sSL --fail --retry 3 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36" -e "https://poly.pizza/" -o "$name.webp" "${url%.glb}.webp" || true
+            sleep 1
+          done
+          ls -la | tail -5; du -sh .
+      - name: Download audio
+        run: |
+          mkdir -p assets/raw/audio && cd assets/raw/audio
+          grep -v '^#' ../../audio-sources.txt | grep -v '^$' | while read -r url name lic author page; do
+            [ -s "$name" ] && continue
+            curl -sSL --fail --retry 3 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36" -e "$page" -o "$name" "$url" || echo "FAILED $url"
+            sleep 1
+          done
+          for z in *.zip; do [ -f "$z" ] && { mkdir -p "${z%.zip}"; unzip -oq "$z" -d "${z%.zip}" && rm "$z"; }; done
+          du -sh .
+      - name: Commit
+        run: |
+          git config user.name "battle-chess-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add assets/raw
+          git commit -m "Add fetched asset sources [skip ci]" || echo "nothing to commit"
+          git push

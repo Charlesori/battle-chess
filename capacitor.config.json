@@ -1,0 +1,11 @@
+{
+  "appId": "com.charlesori.battlechess",
+  "appName": "Battle Chess",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#14110f"
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

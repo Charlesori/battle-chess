@@ -1,0 +1,32 @@
+# Music and sound from OpenGameArt. Format: url name license author source-page
+# Music
+https://opengameart.org/sites/default/files/Exploration_0.mp3 music_exploration.mp3 CC0 RandomMind https://opengameart.org/content/medieval-exploration
+https://opengameart.org/sites/default/files/battle_8.mp3 music_battle.mp3 CC0 RandomMind https://opengameart.org/content/medieval-battle
+https://opengameart.org/sites/default/files/Lament_for_a_Warriors_Soul.mp3 music_lament.mp3 CC0 RandomMind https://opengameart.org/content/fantasy-lament-for-a-warriors-soul
+https://opengameart.org/sites/default/files/Rejoicing_0.mp3 music_victory.mp3 CC0 RandomMind https://opengameart.org/content/medieval-rejoicing
+https://opengameart.org/sites/default/files/defeat_0.mp3 music_defeat.mp3 CC0 RandomMind https://opengameart.org/content/medieval-defeat-theme
+https://opengameart.org/sites/default/files/Loop_Market_Day_0.mp3 music_market.mp3 CC0 RandomMind https://opengameart.org/content/medieval-market-day
+https://opengameart.org/sites/default/files/orcs_victorious_2024.mp3 music_orcs.mp3 CC0 Bobjt https://opengameart.org/content/orcs-victorious
+https://opengameart.org/sites/default/files/war%20theme%20ver%202_0.ogg music_war.ogg CC0 SpringSpring https://opengameart.org/content/war-theme
+https://opengameart.org/sites/default/files/DST-GrassLands.mp3 music_grasslands.mp3 CC0 DST https://opengameart.org/content/grasslands-theme
+https://opengameart.org/sites/default/files/Battle_1.ogg music_battle2.ogg CC-BY-3.0 PeterEastman https://opengameart.org/content/battle-music-0
+# Crowd and nature
+https://opengameart.org/sites/default/files/crowd_shouting_0.ogg crowd_shouting.ogg CC0 StarNinjas https://opengameart.org/content/crowd-shoutingspeaking-ambience
+https://opengameart.org/sites/default/files/applause-clapping-church-crowd-immersive.wav crowd_applause.wav CC0 eXpl0it3r https://opengameart.org/content/applause-in-a-large-hall-or-church
+https://opengameart.org/sites/default/files/cheers_1.ogg crowd_cheers.ogg CC0 Nocturnal_Vanguard https://opengameart.org/content/cheers-0
+https://opengameart.org/sites/default/files/gregor_quendel_-_free_crowd_cheering_sounds_-_mp3.zip crowd_pack.zip CC-BY-4.0 GregorQuendel https://opengameart.org/content/free-crowd-cheering-sounds
+https://opengameart.org/sites/default/files/birds-isaiah658_0.ogg birds.ogg CC0 isaiah658 https://opengameart.org/content/ambient-bird-sounds
+https://opengameart.org/sites/default/files/park_ambience_wind.wav wind.wav CC0 Thimras https://opengameart.org/content/park-ambiences
+# Battle
+https://opengameart.org/sites/default/files/sword_-_starninjas_1.zip sword_pack.zip CC0 StarNinjas https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
+https://opengameart.org/sites/default/files/sword_clash_-_starninjas_0.zip sword_clash_pack.zip CC0 StarNinjas https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
+https://opengameart.org/sites/default/files/rpg_sound_pack.zip rpg_pack.zip CC0 artisticdude https://opengameart.org/content/rpg-sound-pack
+https://opengameart.org/sites/default/files/yelling%20sounds.zip yelling_pack.zip CC0 HaelDB https://opengameart.org/content/male-gruntyelling-sounds
+https://opengameart.org/sites/default/files/5Hit_Sounds.zip hit_dying_pack.zip CC0 TinyWorlds https://opengameart.org/content/5-hit-sounds-dying
+https://opengameart.org/sites/default/files/death%20pain%20grunts.wav death_grunts.wav CC0 thebardofblasphemy https://opengameart.org/content/grunts-male-death-and-pain
+https://opengameart.org/sites/default/files/all_orc_commander_audio_files_0.zip orc_voice_pack.zip CC0 TimRockk https://opengameart.org/content/orc-voice
+https://opengameart.org/sites/default/files/80-CC0-creature-SFX_0.zip creature_pack.zip CC0 rubberduck https://opengameart.org/content/80-cc0-creature-sfx
+https://opengameart.org/sites/default/files/melee%20sounds.zip melee_pack.zip CC0 remaxim https://opengameart.org/content/3-melee-sounds
+https://opengameart.org/sites/default/files/Voice%20Effects%20Zombie-Skeleton-Monster%20Human%20Male.zip monster_voice_pack.zip CC0 ArcadeParty https://opengameart.org/content/zombie-skeleton-monster-voice-effects
+https://opengameart.org/sites/default/files/weapons-apparel.zip weapons_pack.zip CC0 Vehicle https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library
+https://opengameart.org/sites/default/files/monster_sfx_pack.zip monster_pack.zip CC0 Ogrebane https://opengameart.org/content/monster-sound-effects-pack
